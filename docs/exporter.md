@@ -127,6 +127,21 @@ MKTXP reports RouterOS session counters as exposed by the API; message and byte 
 
 ---
 
+## Per-Core CPU Metrics
+
+`mktxp_system_cpu_load` is the RouterOS average across all cores, so a single saturated core can hide behind a low average. MKTXP also reads `/system/resource/cpu` and exports each core with a `core` label:
+
+* `mktxp_system_cpu_core_load`: percentage of the core in use
+* `mktxp_system_cpu_core_irq`: percentage of the core spent handling interrupts
+
+RouterOS may report a value with a `%` sign; MKTXP strips it. A core without a value is left out of that metric.
+
+```promql
+max by (routerboard_name) (mktxp_system_cpu_core_load) > 90
+```
+
+---
+
 ## Prometheus Scrape Configuration
 
 Add MKTXP to your `/etc/prometheus/prometheus.yml`:
