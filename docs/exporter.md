@@ -142,6 +142,33 @@ max by (routerboard_name) (mktxp_system_cpu_core_load) > 90
 
 ---
 
+## IPSec Status Metrics
+
+The `ipsec` collector reports active IKE sessions, so a peer that is completely down disappears from it. With `ipsec_status = True` (in addition to `ipsec = True`), MKTXP also reads `/ip/ipsec/peer`, `/ip/ipsec/policy`, `/ip/ipsec/installed-sa` and `/ip/ipsec/statistics` (same shape on RouterOS 6 and 7), reuses the `/ip/ipsec/active-peers` response of the `ipsec` collector, and reports status per **configured** peer and policy. Disabled peers and policies are skipped.
+
+| Metric | Type | Labels (in addition to `routerboard_name`, `routerboard_address`) |
+|---|---|---|
+| `mktxp_ipsec_peer_ike_sessions` | gauge | `peer`, `remote_address`, `profile`, `state`: IKE (phase 1) sessions per state; `established` is always reported (0 when none) |
+| `mktxp_ipsec_policy_ph2_sas` | gauge | `peer`, `src_address`, `dst_address`, `protocol`: installed phase 2 SAs (2 = one per direction, 4 during re-key) |
+| `mktxp_ipsec_policy_ph2_established` | gauge | same: 1 when phase 2 is established |
+| `mktxp_ipsec_policy_sa_expires_seconds` | gauge | same + `direction` (`in` / `out`): longest remaining SA lifetime; low means the re-key is late |
+| `mktxp_ipsec_errors_total` | counter | `counter`: router-wide IPSec error counters (`in_no_states`, `out_no_states`, `in_state_expired`, ...) |
+
+Cost: four extra API reads per scrape and about one series per peer, four per policy and one per error counter. Only the fields that are used are read from `/ip/ipsec/peer` and `/ip/ipsec/installed-sa`, so SA keys and pre-shared secrets are not fetched.
+
+```promql
+# phase 1 down
+mktxp_ipsec_peer_ike_sessions{state="established"} == 0
+# phase 1 up, phase 2 missing on a policy
+mktxp_ipsec_policy_ph2_established == 0
+# re-key late
+mktxp_ipsec_policy_sa_expires_seconds < 120
+# packets dropped: no SA for the policy, or an expired SA
+increase(mktxp_ipsec_errors_total{counter=~"in_no_states|out_no_states|in_state_expired|out_state_expired"}[10m]) > 0
+```
+
+---
+
 ## Prometheus Scrape Configuration
 
 Add MKTXP to your `/etc/prometheus/prometheus.yml`:

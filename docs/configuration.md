@@ -206,6 +206,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `bfd` / `bgp` / `ospf` | `False` | BFD, BGP, and OSPF routing protocol peering/neighbor states (and OSPF LSA count). |
 | `routing_stats` | `False` | Routing engine process statistics. |
 | `eoip` / `gre` / `ipip` / `ipsec` | `False` | Tunnel interface states and IPSec active peers. |
+| `ipsec_status` | `False` | IPSec status per configured peer and policy: IKE sessions, phase 2 SAs, SA lifetimes and error counters (needs `ipsec = True`; adds 4 API reads per scrape). |
 | `lte` | `False` | Cellular LTE signal strength and modem parameters. |
 | `remote_dhcp_entry` | `None` | Name of a configured router to use as a remote DHCP lease resolver. |
 | `remote_capsman_entry` | `None` | Name of a configured router to use as a remote CAPsMAN controller resolver. |
