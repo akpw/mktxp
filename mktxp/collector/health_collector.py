@@ -27,10 +27,12 @@ class HealthCollector(BaseCollector):
         health_labels = ['voltage', 'temperature', 'phy_temperature', 'cpu_temperature', 'switch_temperature', 
                         'fan1_speed', 'fan2_speed', 'fan3_speed', 'fan4_speed', 'power_consumption', 'board_temperature1', 'board_temperature2',
                         'psu1_voltage', 'psu2_voltage', 'psu1_current', 'psu2_current', 'psu1_state', 'psu2_state', 
-                        'poe_out_consumption', 'jack_voltage', '2pin_voltage', 'poe_in_voltage']
+                        'poe_out_consumption', 'jack_voltage', '2pin_voltage', 'poe_in_voltage',
+                        'current', 'fan_state', 'poe_out_limit_power']
         translation_table = {
                 'psu1_state': lambda value: '1' if str2bool(value, default = False) else '0',
-                'psu2_state': lambda value: '1' if str2bool(value, default = False) else '0'}
+                'psu2_state': lambda value: '1' if str2bool(value, default = False) else '0',
+                'fan_state': lambda value: '1' if str2bool(value, default = False) else '0'}
         health_records = HealthMetricsDataSource.metric_records(router_entry, metric_labels = health_labels, translation_table = translation_table)   
         if health_records:
             for record in health_records:
@@ -71,9 +73,16 @@ class HealthCollector(BaseCollector):
                     fan_four_speed_metrics = BaseCollector.gauge_collector('system_fan_four_speed', 'System fan 4 current speed', [record, ], 'fan4_speed')
                     yield fan_four_speed_metrics
 
+                if 'fan_state' in record:
+                    yield BaseCollector.gauge_collector('system_fan_state', 'System fan state', [record, ], 'fan_state')
+
                 if 'power_consumption' in record:
                     power_consumption_metrics = BaseCollector.gauge_collector('system_power_consumption', 'System Power Consumption', [record, ], 'power_consumption')
                     yield power_consumption_metrics
+
+                if 'current' in record:
+                    current_metrics = BaseCollector.gauge_collector('system_current', 'System current', [record, ], 'current')
+                    yield current_metrics
 
                 if 'board_temperature1' in record:
                     board_temperature1_metrics = BaseCollector.gauge_collector('system_board_temperature1', 'System board temperature 1', [record, ], 'board_temperature1')
@@ -108,6 +117,10 @@ class HealthCollector(BaseCollector):
                 if 'poe_out_consumption' in record:
                     poe_out_consumption_metrics = BaseCollector.gauge_collector('system_poe_out_consumption', 'System POE-out consumption', [record, ], 'poe_out_consumption')
                     yield poe_out_consumption_metrics
+
+                if 'poe_out_limit_power' in record:
+                    poe_out_limit_power_metrics = BaseCollector.gauge_collector('system_poe_out_limit_power', 'System POE-out power limit', [record, ], 'poe_out_limit_power')
+                    yield poe_out_limit_power_metrics
 
                 if 'jack_voltage' in record:
                     jack_voltage_metrics = BaseCollector.gauge_collector('system_jack_voltage', 'System Jack Voltage', [record, ], 'jack_voltage')
