@@ -31,6 +31,28 @@ class SystemResourceMetricsDataSource:
         return None
 
     @staticmethod
+    def cpu_core_records(router_entry):
+        '''Per-core CPU usage from /system/resource/cpu: core, load and irq (percent)'''
+        try:
+            cpu_records = router_entry.api_connection.router_api().get_resource('/system/resource/cpu').get()
+            core_records = [{
+                'core': record.get('cpu', ''),
+                'load': SystemResourceMetricsDataSource._percent(record.get('load')),
+                'irq': SystemResourceMetricsDataSource._percent(record.get('irq')),
+            } for record in cpu_records]
+            return BaseDSProcessor.trimmed_records(router_entry, router_records = core_records, metric_labels = ['core', 'load', 'irq'])
+        except Exception as exc:
+            print(f'Error getting per-core CPU info from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}')
+        return None
+
+    @staticmethod
+    def _percent(value):
+        # RouterOS may report '12' or '12%'
+        if value in (None, ''):
+            return None
+        return str(value).rstrip('%')
+
+    @staticmethod
     def os_version(router_entry):
         try:
             system_version_records = router_entry.api_connection.router_api().get_resource('/system/resource').call('print', {'.proplist':'version'})

@@ -49,6 +49,16 @@ class SystemResourceCollector(BaseCollector):
             cpu_load_metrics = BaseCollector.gauge_collector('system_cpu_load', 'Percentage of used CPU resources', resource_records, 'cpu_load', ['version', 'board_name', 'cpu', 'architecture_name'])
             yield cpu_load_metrics
 
+            # system_cpu_load is the average across cores; per-core values show a single saturated core
+            cpu_core_records = SystemResourceMetricsDataSource.cpu_core_records(router_entry)
+            if cpu_core_records:
+                cpu_core_load_records = [record for record in cpu_core_records if record.get('load') is not None]
+                if cpu_core_load_records:
+                    yield BaseCollector.gauge_collector('system_cpu_core_load', 'Percentage of used CPU resources per core', cpu_core_load_records, 'load', ['core'])
+                cpu_core_irq_records = [record for record in cpu_core_records if record.get('irq') is not None]
+                if cpu_core_irq_records:
+                    yield BaseCollector.gauge_collector('system_cpu_core_irq', 'Percentage of CPU per core spent handling interrupts', cpu_core_irq_records, 'irq', ['core'])
+
             cpu_count_metrics = BaseCollector.gauge_collector('system_cpu_count', 'Number of CPUs present on the system', resource_records, 'cpu_count', ['version', 'board_name', 'cpu', 'architecture_name'])
             yield cpu_count_metrics
 
