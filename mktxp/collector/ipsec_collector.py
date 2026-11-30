@@ -15,6 +15,7 @@
 from mktxp.collector.base_collector import BaseCollector
 from mktxp.utils.units import parse_timedelta_milliseconds
 from mktxp.datasource.ipsec_ds import IPSecMetricsDataSource
+from mktxp.collector.ipsec_status_collector import IPSecStatusCollector
 
 
 class IPSecCollector(BaseCollector):
@@ -33,8 +34,11 @@ class IPSecCollector(BaseCollector):
             'last_seen': lambda value: parse_timedelta_milliseconds(value) if value else '0',
             'uptime': lambda value: parse_timedelta_milliseconds(value) if value else '0'
         }
+        # active-peers is read once per scrape and shared with the optional IPSec status metrics
+        active_peers = IPSecMetricsDataSource.active_peer_records(router_entry)
         ipsec_records = IPSecMetricsDataSource.metric_records(router_entry, metric_labels=ipsec_labels,
-                                                              translation_table=translation_table)
+                                                              translation_table=translation_table,
+                                                              active_peers=active_peers) if active_peers is not None else None
 
         if ipsec_records:
             ipsec_info_labels = ['local_address', 'name', 'remote_address', 'state']
@@ -78,3 +82,5 @@ class IPSecCollector(BaseCollector):
             yield BaseCollector.gauge_collector('ipsec_peer_natt_enabled',
                                                 'Whether NAT-T is used for this peer.',
                                                 ipsec_records, 'natt_peer', ipsec_value_labels)
+
+        yield from IPSecStatusCollector.collect(router_entry, active_peers)
