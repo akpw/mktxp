@@ -51,6 +51,7 @@ from mktxp.collector.gre_collector import GRECollector
 from mktxp.collector.ipip_collector import IPIPCollector
 from mktxp.collector.lte_collector import LTECollector
 from mktxp.collector.switch_collector import SwitchPortCollector
+from mktxp.collector.ethernet_stats_collector import EthernetStatsCollector
 from mktxp.collector.certificate_collector import CertificateCollector
 from mktxp.collector.dns_collector import DNSCollector
 from mktxp.collector.container_collector import ContainerCollector
@@ -107,6 +108,7 @@ class CollectorRegistry:
         self.register(CollectorKeys.IPIP_COLLECTOR, IPIPCollector.collect)
         self.register(CollectorKeys.LTE_COLLECTOR, LTECollector.collect)
         self.register(CollectorKeys.SWITCH_PORT_COLLECTOR, SwitchPortCollector.collect)
+        self.register(CollectorKeys.ETHERNET_STATS_COLLECTOR, EthernetStatsCollector.collect)
 
         self.register(CollectorKeys.CONTAINER_COLLECTOR, ContainerCollector.collect)
 

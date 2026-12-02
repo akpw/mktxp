@@ -182,6 +182,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `monitor` | `True` | Interface monitor statistics (rates, duplex, flow control). |
 | `bridge_vlan` | `False` | Bridge VLAN table and untagged/tagged port mappings. |
 | `switch_port` | `False` | Switch chip port counters and statistics. |
+| `ethernet_stats` | `False` | Ethernet port counters from `/interface ethernet print stats`: FCS and other errors, collisions, frame types, frame sizes and hardware queues (adds 1 API read per scrape). |
 | `poe` | `True` | PoE output wattage, current, and port status. |
 | `route` / `ipv6_route` | `True` / `False` | Total and active routing table route counts (overall and per protocol). |
 | `pool` / `ipv6_pool` | `True` / `False` | IP address pool utilization and counts. |

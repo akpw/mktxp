@@ -86,6 +86,7 @@ class RouterEntry:
                             CollectorKeys.IPIP_COLLECTOR: 0,
                             CollectorKeys.LTE_COLLECTOR: 0,
                             CollectorKeys.SWITCH_PORT_COLLECTOR: 0,
+                            CollectorKeys.ETHERNET_STATS_COLLECTOR: 0,
                             CollectorKeys.MKTXP_COLLECTOR: 0,
                             CollectorKeys.CERTIFICATE_COLLECTOR: 0,
                             CollectorKeys.CONTAINER_COLLECTOR: 0,
