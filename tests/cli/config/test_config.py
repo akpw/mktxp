@@ -188,6 +188,28 @@ verbose_mode = False
     final_config = ConfigObj(str(mktxp_conf_path))
     assert final_config[MKTXPConfigKeys.MKTXP_LATEST_DEFAULT_ENTRY_KEY].as_bool('ipsec_status') is False
 
+def test_ethernet_stats_key_is_disabled_by_default(tmpdir):
+    assert MKTXPConfigKeys.FE_ETHERNET_STATS_KEY == 'ethernet_stats'
+    assert MKTXPConfigKeys.FE_ETHERNET_STATS_KEY in MKTXPConfigKeys.BOOLEAN_KEYS_NO
+
+    # an existing config without the key gets it as False
+    mktxp_conf_path = tmpdir.join("mktxp.conf")
+    _mktxp_conf_path = tmpdir.join("_mktxp.conf")
+    mktxp_conf_path.write("""
+[default]
+interface = True
+""")
+    _mktxp_conf_path.write("""
+[MKTXP]
+verbose_mode = False
+""")
+
+    handler = MKTXPConfigHandler()
+    handler(os_config=CustomConfig(str(tmpdir)))
+
+    final_config = ConfigObj(str(mktxp_conf_path))
+    assert final_config[MKTXPConfigKeys.MKTXP_LATEST_DEFAULT_ENTRY_KEY].as_bool('ethernet_stats') is False
+
 def test_config_entry_reader_fallback(tmpdir):
     """Test edge cases"""
     mktxp_conf_path = tmpdir.join("mktxp.conf")
