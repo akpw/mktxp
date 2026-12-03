@@ -15,6 +15,7 @@
 from mktxp.collector.base_collector import BaseCollector
 from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.datasource.ospf_ds import OSPFMetricsDataSource
+from mktxp.datasource.ospf_route_ds import OSPFRouteMetricsDataSource, OSPF_UNREACHABLE_COST
 from mktxp.utils.units import parse_timedelta_milliseconds
 
 
@@ -143,6 +144,23 @@ class OSPFCollector(BaseCollector):
                     area_records,
                     'count',
                     ['instance', 'area'],
+                )
+
+        if router_entry.config_entry.ospf_routes:
+            route_labels = ['instance', 'dst_address', 'gateway', 'interface', 'area']
+            route_records = OSPFRouteMetricsDataSource.metric_records(
+                router_entry,
+                # neighbors read above give RouterOS 7 routes their area / instance; a failed read is not retried
+                ospf_neighbors=neighbor_records or [],
+                metric_labels=route_labels + ['cost'],
+            )
+            if route_records:
+                yield BaseCollector.gauge_collector(
+                    'ospf_route_cost',
+                    f'OSPF route cost ({OSPF_UNREACHABLE_COST} = unreachable)',
+                    route_records,
+                    'cost',
+                    route_labels,
                 )
 
         lsa_records = OSPFMetricsDataSource.lsa_count(router_entry)

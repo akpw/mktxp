@@ -25,6 +25,7 @@ def test_ospf_collector_exports_neighbors_and_lsa_count_ros7():
     router_entry.router_name = 'router-a'
     router_entry.config_entry.hostname = '192.0.2.1'
     router_entry.config_entry.ospf = True
+    router_entry.config_entry.ospf_routes = False
     router_entry.config_entry.custom_labels = None
     router_entry.router_id = router_id
 
@@ -125,6 +126,7 @@ def test_ospf_collector_handles_ros6_records_without_area():
     router_entry.router_name = 'ros6-router'
     router_entry.config_entry.hostname = '192.0.2.2'
     router_entry.config_entry.ospf = True
+    router_entry.config_entry.ospf_routes = False
     router_entry.config_entry.custom_labels = None
     router_entry.router_id = router_id
 
@@ -177,6 +179,7 @@ def test_ospf_collector_exports_ros7_omitted_ls_counters_as_zero():
     router_entry.router_name = 'router-a'
     router_entry.config_entry.hostname = '192.0.2.1'
     router_entry.config_entry.ospf = True
+    router_entry.config_entry.ospf_routes = False
     router_entry.config_entry.custom_labels = None
     router_entry.router_id = router_id
 
@@ -230,3 +233,68 @@ def test_ospf_collector_skips_when_disabled():
         assert list(OSPFCollector.collect(router_entry)) == []
 
     neighbor_records.assert_not_called()
+
+
+def _routes_router_entry(ospf_routes):
+    router_entry = Mock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.ospf = True
+    router_entry.config_entry.ospf_routes = ospf_routes
+    router_entry.config_entry.custom_labels = None
+    router_entry.router_id = {'routerboard_name': 'router-a', 'routerboard_address': '192.0.2.1'}
+
+    resources = {
+        '/routing/ospf/neighbor': [
+            {'instance': 'ospf-instance-1', 'area': 'backbone', 'interface': 'ether1', 'router-id': '198.51.100.1',
+             'address': '192.0.2.2', 'state': 'Full', 'state-changes': '4', 'adjacency': '1h'},
+        ],
+        '/routing/route': [
+            {'dst-address': '198.51.100.0/24', 'gateway': '192.0.2.2', 'immediate-gw': '192.0.2.2%ether1', 'ospf.metric': '20'},
+            {'dst-address': '198.51.100.7/32', 'gateway': '192.0.2.2', 'immediate-gw': '192.0.2.2%ether1', 'ospf.metric': 'infinity'},
+        ],
+    }
+    read_paths = []
+
+    def get_resource(path):
+        read_paths.append(path)
+        resource = Mock()
+        resource.get.return_value = resources[path]
+        resource.call.return_value = resources[path]
+        return resource
+
+    router_entry.api_connection.router_api.return_value.get_resource.side_effect = get_resource
+    return router_entry, read_paths
+
+
+def _collect_with_version(router_entry, version='7.15 (stable)'):
+    with patch('mktxp.datasource.ospf_ds.BaseDSProcessor.count_records', return_value=None), patch(
+        'mktxp.datasource.ospf_route_ds.SystemResourceMetricsDataSource.os_version', return_value=version,
+    ):
+        return {m.name: m for m in OSPFCollector.collect(router_entry)}
+
+
+def test_ospf_collector_exports_route_cost_when_ospf_routes_enabled():
+    router_entry, read_paths = _routes_router_entry(ospf_routes=True)
+
+    metrics = _collect_with_version(router_entry)
+
+    assert read_paths.count('/routing/ospf/neighbor') == 1   # neighbors are shared with the route metrics
+    samples = {s.labels['dst_address']: s for s in metrics['mktxp_ospf_route_cost'].samples}
+    assert float(samples['198.51.100.0/24'].value) == 20
+    assert float(samples['198.51.100.7/32'].value) == 4294967295
+    assert samples['198.51.100.0/24'].labels == {
+        'routerboard_name': 'router-a', 'routerboard_address': '192.0.2.1',
+        'instance': 'ospf-instance-1', 'dst_address': '198.51.100.0/24', 'gateway': '192.0.2.2',
+        'interface': 'ether1', 'area': 'backbone',
+    }
+
+
+def test_ospf_collector_skips_routes_when_ospf_routes_disabled():
+    router_entry, read_paths = _routes_router_entry(ospf_routes=False)
+
+    metrics = _collect_with_version(router_entry)
+
+    assert 'mktxp_ospf_route_cost' not in metrics
+    assert '/routing/route' not in read_paths and '/routing/ospf/route' not in read_paths
+    assert 'mktxp_ospf_neighbor_state' in metrics

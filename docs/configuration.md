@@ -204,6 +204,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `public_ip` | `True` | Public WAN IP detection. |
 | `queue` | `True` | Simple queue and tree queue bandwidth utilization. |
 | `bfd` / `bgp` / `ospf` | `False` | BFD, BGP, and OSPF routing protocol peering/neighbor states (and OSPF LSA count). |
+| `ospf_routes` | `False` | OSPF route cost, one series per OSPF route (needs `ospf = True`; *Caution: High Cardinality* on large OSPF domains). |
 | `routing_stats` | `False` | Routing engine process statistics. |
 | `eoip` / `gre` / `ipip` / `ipsec` | `False` | Tunnel interface states and IPSec active peers. |
 | `ipsec_status` | `False` | IPSec status per configured peer and policy: IKE sessions, phase 2 SAs, SA lifetimes and error counters (needs `ipsec = True`; adds 4 API reads per scrape). |
