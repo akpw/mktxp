@@ -199,3 +199,19 @@ def test_tcp_nodelay_monkey_patch():
     routeros_api.api_socket.set_keepalive(mock_sock, after_idle_sec=10)
 
     mock_sock.setsockopt.assert_any_call(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+
+
+def test_ssl_error_queue_cleared_monkey_patch():
+    import routeros_api.api_socket
+
+    mock_sock = MagicMock()
+    mock_sock.recv.return_value = b'!done'
+    wrapper = routeros_api.api_socket.SocketWrapper(mock_sock)
+
+    with patch('mktxp.flow.router_connection._clear_ssl_errors') as clear:
+        wrapper.send(b'/system/identity/print')
+        assert clear.call_count == 1
+        assert wrapper.receive(5) == b'!done'
+        assert clear.call_count == 2
+
+    mock_sock.sendall.assert_called_once_with(b'/system/identity/print')
