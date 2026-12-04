@@ -70,6 +70,27 @@ def _patched_set_keepalive(sock, *args, **kwargs):
         sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
 routeros_api.api_socket.set_keepalive = _patched_set_keepalive
 
+# 5. CPython does not clear the per-thread OpenSSL error queue before SSL reads / writes (python/cpython#148594):
+#    a stale error left on an HTTP server thread (e.g. after a timeout) fails every API-SSL read on that thread,
+#    so each scrape it serves drops all router connections. Clearing the queue before each send / receive.
+import ctypes
+try:
+    _clear_ssl_errors = ctypes.CDLL(ssl._ssl.__file__).ERR_clear_error
+    _clear_ssl_errors.argtypes = []
+    _clear_ssl_errors.restype = None
+except (AttributeError, OSError):
+    _clear_ssl_errors = lambda: None
+_original_socket_send = routeros_api.api_socket.SocketWrapper.send
+_original_socket_receive = routeros_api.api_socket.SocketWrapper.receive
+def _patched_socket_send(self, bytes):
+    _clear_ssl_errors()
+    return _original_socket_send(self, bytes)
+def _patched_socket_receive(self, length):
+    _clear_ssl_errors()
+    return _original_socket_receive(self, length)
+routeros_api.api_socket.SocketWrapper.send = _patched_socket_send
+routeros_api.api_socket.SocketWrapper.receive = _patched_socket_receive
+
 # done with patching hopefully, moving on
 from routeros_api import RouterOsApiPool
 from routeros_api.exceptions import RouterOsApiCommunicationError
