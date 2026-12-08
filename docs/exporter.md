@@ -170,6 +170,33 @@ increase(mktxp_ipsec_errors_total{counter=~"in_no_states|out_no_states|in_state_
 
 ---
 
+## Ethernet Port Statistics
+
+`switch_port` reads `/interface/ethernet/switch/port`, so routers whose ports are not behind a switch chip (CCR1036, CCR1009, x86, ...) get no FCS or collision counters from it. With `ethernet_stats = True`, MKTXP reads `/interface/ethernet print stats` once per scrape, which every RouterOS Ethernet port supports, and exports its counters per port with the `name` label (formatted like the `interface` collector, see `interface_name_format`).
+
+Each Ethernet chip reports its own set of counters, so a metric is only exported for the ports that report it: a counter that a chip does not have is left out, not reported as 0. Bytes and packets are left to the `interface` collector.
+
+| Metric | Type | Labels (in addition to `routerboard_name`, `routerboard_address`) |
+|---|---|---|
+| `mktxp_ethernet_rx_fcs_error_total`, `..._rx_code_error_total`, `..._rx_align_error_total`, `..._rx_fragment_total`, `..._rx_jabber_total`, `..._rx_length_error_total`, `..._rx_too_short_total`, `..._rx_too_long_total`, `..._rx_overflow_total`, `..._rx_drop_total`, `..._rx_error_events_total`, `..._rx_ip_header_checksum_error_total`, `..._rx_tcp_checksum_error_total`, `..._rx_udp_checksum_error_total` | counter | `name`: receive errors |
+| `mktxp_ethernet_tx_fcs_error_total`, `..._tx_carrier_sense_error_total`, `..._tx_collision_total`, `..._tx_single_collision_total`, `..._tx_multiple_collision_total`, `..._tx_excessive_collision_total`, `..._tx_late_collision_total`, `..._tx_deferred_total`, `..._tx_excessive_deferred_total`, `..._tx_underrun_total`, `..._tx_too_long_total`, `..._tx_drop_packet_total`, `..._tx_drop_byte_total` | counter | `name`: transmit errors and drops |
+| `mktxp_ethernet_{rx,tx}_{unicast,broadcast,multicast,pause}_total` | counter | `name`: frames by type, including flow control pause frames |
+| `mktxp_ethernet_frames_by_size_total` | counter | `name`, `direction` (`rx`, `tx`, or `tx_rx` when the chip counts both directions together), `size` (`64`, `65-127`, ..., `1519-max`) |
+| `mktxp_ethernet_tx_queue_packet_total`, `..._tx_queue_byte_total`, `..._tx_queue_drop_packet_total`, `..._tx_queue_drop_byte_total` | counter | `name`, `queue`: per hardware queue, on chips that report them (e.g. CCR2216) |
+
+Cost: one API read per scrape that returns every counter of every Ethernet port. Series: about 25 to 40 per port, plus 32 per port on chips with 8 hardware queues. Counters change slowly, so a longer scrape interval than for traffic is usually enough, especially on single-core routers.
+
+```promql
+# CRC errors: bad cable, dirty fibre or a failing transceiver
+increase(mktxp_ethernet_rx_fcs_error_total[10m]) > 0
+# collisions only happen on half duplex: a duplex mismatch
+increase(mktxp_ethernet_tx_late_collision_total[10m]) > 0
+# the link partner is asking this port to pause
+rate(mktxp_ethernet_rx_pause_total[5m]) > 0
+```
+
+---
+
 ## Prometheus Scrape Configuration
 
 Add MKTXP to your `/etc/prometheus/prometheus.yml`:

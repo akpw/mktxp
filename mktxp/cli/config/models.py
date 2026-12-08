@@ -86,6 +86,7 @@ class ConfigEntry:
             MKTXPConfigKeys.FE_IPSEC_KEY,
             MKTXPConfigKeys.FE_IPSEC_STATUS_KEY,
             MKTXPConfigKeys.FE_SWITCH_PORT_KEY,
+            MKTXPConfigKeys.FE_ETHERNET_STATS_KEY,
             MKTXPConfigKeys.FE_ROUTING_STATS_KEY,
             MKTXPConfigKeys.FE_CERTIFICATE_KEY,
             MKTXPConfigKeys.FE_CONTAINER_KEY,
