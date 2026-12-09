@@ -25,6 +25,8 @@ from mktxp.utils.units import (
     parse_signal_strength,
     parse_uptime_seconds,
     parse_rate_bps,
+    parse_ros_duration_seconds,
+    parse_unit_value,
 )
 
 
@@ -122,3 +124,41 @@ def test_parse_rate_bps_invalid():
     assert parse_rate_bps('unknown') is None
     assert parse_rate_bps('-80MHz') is None
     assert parse_rate_bps('Mbps') is None
+
+
+def test_parse_ros_duration_seconds_clock_style():
+    assert parse_ros_duration_seconds('01:12:27') == 4347
+    assert parse_ros_duration_seconds('00:00:45') == 45
+    assert parse_ros_duration_seconds('1d02:03:04') == 93784
+    assert parse_ros_duration_seconds('1w2d03:04:05') == 788645
+
+
+def test_parse_ros_duration_seconds_unit_style():
+    assert parse_ros_duration_seconds('1h11m') == 4260
+    assert parse_ros_duration_seconds('45m') == 2700
+    assert parse_ros_duration_seconds('1h11m27s') == 4287
+    assert parse_ros_duration_seconds(' 30s ') == 30
+
+
+def test_parse_ros_duration_seconds_invalid():
+    assert parse_ros_duration_seconds(None) is None
+    assert parse_ros_duration_seconds('') is None
+    assert parse_ros_duration_seconds('unknown') is None
+    assert parse_ros_duration_seconds('1:2:3') is None
+    assert parse_ros_duration_seconds('01:12') is None
+
+
+def test_parse_unit_value():
+    assert parse_unit_value('13.7V') == 13.7
+    assert parse_unit_value('235V') == 235.0
+    assert parse_unit_value('13.7 V') == 13.7
+    assert parse_unit_value('100%') == 100.0
+    assert parse_unit_value('40') == 40.0
+
+
+def test_parse_unit_value_invalid():
+    assert parse_unit_value(None) is None
+    assert parse_unit_value('') is None
+    assert parse_unit_value('V') is None
+    assert parse_unit_value('n/a') is None
+    assert parse_unit_value('13.7V/2') is None

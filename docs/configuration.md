@@ -172,6 +172,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | Switch | Default | Domain / Metric Group |
 | :--- | :--- | :--- |
 | `health` | `True` | System health (voltage, temperature, board stats). |
+| `ups` | `False` | UPS state, battery charge, runtime left, voltages and load from `/system ups monitor` (needs the `ups` package; adds 1 API read per scrape plus 1 per enabled UPS). |
 | `installed_packages` | `True` | Installed RouterOS packages and versions. |
 | `routerboard` | `False` | RouterBOARD model, serial number, and firmware status. |
 | `user` | `True` | Active management sessions and users. |

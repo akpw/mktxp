@@ -196,3 +196,32 @@ def parse_rate_bps(rate):
         return None
     multiplier = {'': 1, 'k': 1000, 'm': 1000 ** 2, 'g': 1000 ** 3}[matched.group(2).lower()]
     return int(round(float(matched.group(1)) * multiplier))
+
+
+def parse_ros_duration_seconds(duration):
+    """Parses a RouterOS duration in either notation into integer seconds:
+    clock style ('01:12:27', '1d02:03:04', '1w2d03:04:05') or unit style ('1h11m', '45m', '1h11m27s').
+    Returns None when the value is not a duration."""
+    if duration is None:
+        return None
+    duration_str = str(duration).strip()
+    clock_rgx = _get_re(
+        'ros_clock_duration_rgx',
+        r'^((?P<weeks>\d+)w)?((?P<days>\d+)d)?(?P<hours>\d+):(?P<minutes>\d{2}):(?P<seconds>\d{2})$',
+    )
+    matched = clock_rgx.match(duration_str)
+    if matched:
+        return int(timedelta(**{key: int(value) for key, value in matched.groupdict().items() if value}).total_seconds())
+    return parse_uptime_seconds(duration_str)
+
+
+def parse_unit_value(value):
+    """Parses a RouterOS number with an optional unit suffix (e.g. '13.7V', '235V', '100%', '13.7 V', '40') into float.
+    Returns None when the value does not start with a number."""
+    if value is None:
+        return None
+    unit_value_rgx = _get_re('unit_value_rgx', r'^(-?\d+(?:\.\d+)?)\s*[A-Za-z%]*$')
+    matched = unit_value_rgx.match(str(value).strip())
+    if not matched:
+        return None
+    return float(matched.group(1))
