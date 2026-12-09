@@ -13,6 +13,8 @@
 
 from unittest.mock import Mock
 
+import pytest
+
 from mktxp.datasource.ups_ds import UPSMetricsDataSource
 
 
@@ -30,7 +32,9 @@ UPS_MONITOR = [{
 
 def _router_entry(print_records, monitor_records = None):
     router_entry = Mock()
+    router_entry.router_name = 'test-router'
     router_entry.router_id = {'routerboard_name': 'test-router', 'routerboard_address': '192.168.88.1'}
+    router_entry.config_entry.hostname = '192.168.88.1'
     router_entry.config_entry.custom_labels = None
     resource = router_entry.api_connection.router_api.return_value.get_resource.return_value
     resource.get.return_value = print_records
@@ -38,17 +42,49 @@ def _router_entry(print_records, monitor_records = None):
     return router_entry
 
 
-def test_reads_print_then_monitor_once_per_ups():
-    router_entry = _router_entry(UPS_PRINT * 2, UPS_MONITOR)
+def _monitor_calls(router_entry):
+    return [args for args, _ in router_entry.api_connection.router_api.return_value.get_resource.return_value.call.call_args_list]
+
+
+@pytest.fixture(autouse=True)
+def _reset_reported():
+    UPSMetricsDataSource._reported.clear()
+    yield
+    UPSMetricsDataSource._reported.clear()
+
+
+def test_reads_print_then_monitor_once_per_ups_by_id():
+    router_entry = _router_entry([dict(UPS_PRINT[0], id = '*1'), dict(UPS_PRINT[0], id = '*3', name = 'apc2')], UPS_MONITOR)
 
     UPSMetricsDataSource.metric_records(router_entry)
 
-    api = router_entry.api_connection.router_api.return_value
-    api.get_resource.assert_called_once_with('/system/ups')
-    assert api.get_resource.return_value.call.call_args_list == [
-        (('monitor', {'once': '', 'numbers': '0'}),),
-        (('monitor', {'once': '', 'numbers': '1'}),),
+    router_entry.api_connection.router_api.return_value.get_resource.assert_called_once_with('/system/ups')
+    assert _monitor_calls(router_entry) == [
+        ('monitor', {'once': '', 'numbers': '*1'}),
+        ('monitor', {'once': '', 'numbers': '*3'}),
     ]
+
+
+def test_accepts_dot_id_and_falls_back_to_position():
+    no_id = {key: value for key, value in UPS_PRINT[0].items() if key != 'id'}
+    router_entry = _router_entry([dict(no_id, **{'.id': '*7'}), dict(no_id, name = 'apc2')], UPS_MONITOR)
+
+    UPSMetricsDataSource.metric_records(router_entry)
+
+    assert _monitor_calls(router_entry) == [
+        ('monitor', {'once': '', 'numbers': '*7'}),
+        ('monitor', {'once': '', 'numbers': '1'}),
+    ]
+
+
+def test_disabled_ups_before_the_active_one_is_skipped():
+    router_entry = _router_entry([dict(UPS_PRINT[0], id = '*1', name = 'old', disabled = 'true'),
+                                  dict(UPS_PRINT[0], id = '*2', disabled = 'false')], UPS_MONITOR)
+
+    records = UPSMetricsDataSource.metric_records(router_entry, metric_labels = ['name'])
+
+    assert _monitor_calls(router_entry) == [('monitor', {'once': '', 'numbers': '*2'})]
+    assert [record['name'] for record in records] == ['apc']
 
 
 def test_record_takes_live_values_from_monitor_and_name_model_from_print():
@@ -67,7 +103,14 @@ def test_no_ups_configured_returns_no_records_and_says_so(capsys):
 
     assert UPSMetricsDataSource.metric_records(router_entry) == []
     router_entry.api_connection.router_api.return_value.get_resource.return_value.call.assert_not_called()
-    assert 'no UPS is configured' in capsys.readouterr().out
+    assert 'no enabled UPS is configured' in capsys.readouterr().out
+
+
+def test_only_disabled_ups_is_like_no_ups(capsys):
+    router_entry = _router_entry([dict(UPS_PRINT[0], disabled = 'true')])
+
+    assert UPSMetricsDataSource.metric_records(router_entry) == []
+    assert 'no enabled UPS is configured' in capsys.readouterr().out
 
 
 def test_missing_ups_package_returns_no_records_and_says_so(capsys):
@@ -87,6 +130,59 @@ def test_empty_monitor_reply_skips_that_ups_and_says_so(capsys):
 
     assert [record['name'] for record in records] == ['apc2']
     assert 'Empty UPS monitor reply for apc ' in capsys.readouterr().out
+
+
+def _missing_package(router_entry):
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.side_effect = \
+        Exception('no such command prefix')
+
+
+def test_same_reason_is_logged_once_across_scrapes(capsys):
+    router_entry = _router_entry([])
+    _missing_package(router_entry)
+
+    for _ in range(3):
+        UPSMetricsDataSource.metric_records(router_entry)
+
+    assert capsys.readouterr().out.count('is the ups package installed') == 1
+
+
+def test_reason_is_logged_again_when_it_changes(capsys):
+    router_entry = _router_entry([])
+    _missing_package(router_entry)
+    UPSMetricsDataSource.metric_records(router_entry)
+    UPSMetricsDataSource.metric_records(router_entry)
+
+    # package installed after a reboot, but no UPS added yet
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.side_effect = None
+    UPSMetricsDataSource.metric_records(router_entry)
+    UPSMetricsDataSource.metric_records(router_entry)
+
+    out = capsys.readouterr().out
+    assert out.count('is the ups package installed') == 1
+    assert out.count('no enabled UPS is configured') == 1
+
+
+def test_reason_is_logged_again_after_recovery(capsys):
+    router_entry = _router_entry(UPS_PRINT)
+    resource = router_entry.api_connection.router_api.return_value.get_resource.return_value
+    resource.call.side_effect = [[], [], UPS_MONITOR, []]
+
+    for _ in range(4):
+        UPSMetricsDataSource.metric_records(router_entry)
+
+    assert capsys.readouterr().out.count('Empty UPS monitor reply for apc ') == 2
+
+
+def test_reasons_are_tracked_per_router(capsys):
+    first, second = _router_entry([]), _router_entry([])
+    second.router_name = 'other-router'
+
+    for _ in range(2):
+        UPSMetricsDataSource.metric_records(first)
+        UPSMetricsDataSource.metric_records(second)
+
+    assert capsys.readouterr().out.count('no enabled UPS is configured') == 2
 
 
 def test_other_router_error_returns_none():

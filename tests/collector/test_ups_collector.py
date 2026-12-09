@@ -13,7 +13,10 @@
 
 from unittest.mock import Mock
 
+import pytest
+
 from mktxp.collector.ups_collector import UPSCollector
+from mktxp.datasource.ups_ds import UPSMetricsDataSource
 
 
 # APC Back-UPS BE850G2 on USB (HID), RouterOS 7.24, values as exported on that router
@@ -58,6 +61,13 @@ def _samples(metrics, name):
 
 
 UPS1 = (('model', 'Back-UPS BE850G2  FW:497200G -497300G'), ('name', 'apc'))
+
+
+@pytest.fixture(autouse=True)
+def _reset_reported():
+    UPSMetricsDataSource._reported.clear()
+    yield
+    UPSMetricsDataSource._reported.clear()
 
 
 def test_disabled_by_config_makes_no_api_calls():

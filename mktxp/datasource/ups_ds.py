@@ -13,41 +13,58 @@
 
 
 from mktxp.datasource.base_ds import BaseDSProcessor
+from mktxp.utils.utils import str2bool
 
 
 class UPSMetricsDataSource:
-    ''' UPS Metrics data provider: `/system ups print` plus `/system ups monitor <n> once` per UPS.
-        Needs the RouterOS `ups` package. Without the package, with no UPS configured or with an
-        empty monitor reply there are no records for that router or UPS, and the reason is logged.
+    ''' UPS Metrics data provider: `/system ups print` plus `/system ups monitor <id> once` per enabled UPS.
+        Needs the RouterOS `ups` package. Without the package, with no enabled UPS or with an empty
+        monitor reply there are no records for that router or UPS. The reason is logged once, and
+        again only when it changes, so a router waiting for the package does not log on every scrape.
     '''
+    # (router name, UPS name or None for the whole router) -> last logged reason
+    _reported = {}
+
     @staticmethod
     def metric_records(router_entry, *, metric_labels = None, translation_table = None):
         if metric_labels is None:
             metric_labels = []
+        router = f'{router_entry.router_name}@{router_entry.config_entry.hostname}'
         try:
             ups_resource = router_entry.api_connection.router_api().get_resource('/system/ups')
             ups_records = ups_resource.get()
         except Exception as exc:
             if UPSMetricsDataSource._is_missing_package(exc):
-                print(f'UPS metrics are enabled, but router {router_entry.router_name}@{router_entry.config_entry.hostname} has no /system/ups (is the ups package installed and enabled?): {exc}')
+                UPSMetricsDataSource._report(router_entry, None, 'no-package',
+                    f'UPS metrics are enabled, but router {router} has no /system/ups (is the ups package installed and enabled?): {exc}')
                 return []
-            print(f'Error getting UPS info from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}')
+            print(f'Error getting UPS info from router {router}: {exc}')
             return None
 
-        if not ups_records:
-            print(f'UPS metrics are enabled, but no UPS is configured under /system/ups on router {router_entry.router_name}@{router_entry.config_entry.hostname}')
+        enabled_ups = [(ups_num, ups) for ups_num, ups in enumerate(ups_records)
+                       if not str2bool(ups.get('disabled'), default = False)]
+        if not enabled_ups:
+            UPSMetricsDataSource._report(router_entry, None, 'no-ups',
+                f'UPS metrics are enabled, but no enabled UPS is configured under /system/ups on router {router}')
             return []
+        UPSMetricsDataSource._clear(router_entry, None)
 
         ups_monitor_records = []
-        for ups_num, ups in enumerate(ups_records):
+        for ups_num, ups in enabled_ups:
+            name = ups.get('name', '')
+            # select the UPS by its id rather than its position in the list
+            # (routeros_api returns `.id` as `id`); the position is only a fallback
+            ups_id = ups.get('id') or ups.get('.id') or f'{ups_num}'
             try:
-                monitor = ups_resource.call('monitor', {'once': '', 'numbers': f'{ups_num}'})
+                monitor = ups_resource.call('monitor', {'once': '', 'numbers': ups_id})
             except Exception as exc:
-                print(f'Error getting UPS monitor info for {ups.get("name")} from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}')
+                print(f'Error getting UPS monitor info for {name} from router {router}: {exc}')
                 continue
             if not monitor:
-                print(f'Empty UPS monitor reply for {ups.get("name")} from router {router_entry.router_name}@{router_entry.config_entry.hostname}')
+                UPSMetricsDataSource._report(router_entry, name, 'empty-monitor',
+                    f'Empty UPS monitor reply for {name} from router {router}')
                 continue
+            UPSMetricsDataSource._clear(router_entry, name)
 
             # live values come from monitor, name and model from print
             record = dict(monitor[0])
@@ -57,6 +74,19 @@ class UPSMetricsDataSource:
 
         return BaseDSProcessor.trimmed_records(router_entry, router_records = ups_monitor_records, metric_labels = metric_labels,
                                                translation_table = translation_table, translate_if_no_value = False)
+
+    @staticmethod
+    def _report(router_entry, ups_name, reason, message):
+        ''' Logs why UPS metrics are missing once, and again only when the reason changes '''
+        key = (router_entry.router_name, ups_name)
+        if UPSMetricsDataSource._reported.get(key) != reason:
+            UPSMetricsDataSource._reported[key] = reason
+            print(message)
+
+    @staticmethod
+    def _clear(router_entry, ups_name):
+        ''' The reason is gone: log it again if it comes back '''
+        UPSMetricsDataSource._reported.pop((router_entry.router_name, ups_name), None)
 
     @staticmethod
     def _is_missing_package(exc):

@@ -199,7 +199,7 @@ rate(mktxp_ethernet_rx_pause_total[5m]) > 0
 
 ## UPS Metrics
 
-With `ups = True`, MKTXP reads `/system ups print` and then `/system ups monitor <n> once` for each configured UPS. This needs the RouterOS `ups` package. Without the package, with no UPS added under `/system ups`, or with an empty monitor reply, nothing is exported for that router or UPS and the reason is logged. The API user needs only the `read` and `api` policies.
+With `ups = True`, MKTXP reads `/system ups print` and then `/system ups monitor <id> once` for each enabled UPS. This needs the RouterOS `ups` package. Without the package, with no enabled UPS under `/system ups`, or with an empty monitor reply, nothing is exported for that router or UPS. The reason is logged once per router (or UPS), and again only when it changes. The API user needs only the `read` and `api` policies.
 
 Every metric carries the `name` and `model` labels (in addition to `routerboard_name`, `routerboard_address`). The monitor fields differ between connection types (USB HID, serial APC Smart) and UPS models, so a metric is only exported for the UPS units that report it.
 
