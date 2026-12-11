@@ -25,8 +25,8 @@ class POEMetricsDataSource:
             metric_labels = []                
         try:
             poe_records = router_entry.api_connection.router_api().get_resource('/interface/ethernet/poe').get()
-            for int_num, poe_record in enumerate(poe_records):
-                poe_monitor_records = router_entry.api_connection.router_api().get_resource('/interface/ethernet/poe').call('monitor', {'once':'', 'numbers':f'{int_num}'})
+            for poe_record in poe_records:
+                poe_monitor_records = router_entry.api_connection.router_api().get_resource('/interface/ethernet/poe').call('monitor', {'once':'', 'numbers':poe_record['id']})
                 poe_monitor_records = BaseDSProcessor.trimmed_records(router_entry, router_records = poe_monitor_records)
 
                 if poe_monitor_records[0].get('poe_out_status'):
