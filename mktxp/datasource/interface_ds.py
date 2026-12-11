@@ -109,13 +109,14 @@ class InterfaceMonitorMetricsDataSource:
         monitor_numbers_key = 'number' if kind == 'lte' and not routerOS7_version(ver) else 'numbers'
 
         try:
-            interfaces = router_entry.api_connection.router_api().get_resource(f'/interface/{kind}').call('print', {'.proplist':'name,comment,running'})
+            interfaces = router_entry.api_connection.router_api().get_resource(f'/interface/{kind}').call('print', {'.proplist':'.id,name,comment,running'})
 
             interface_monitor_records = []
-            for int_num, interface in enumerate(interfaces):
+            for interface in interfaces:
                 interface_monitor_record = {}
                 if not running_only or interface['running'] == 'true':
-                    interface_monitor_record = router_entry.api_connection.router_api().get_resource(f'/interface/{kind}').call(monitor_action, {'once':'', monitor_numbers_key:f'{int_num}'})[0]
+                    # by .id: RouterOS does not resolve a print position to the same item once dynamic interfaces exist
+                    interface_monitor_record = router_entry.api_connection.router_api().get_resource(f'/interface/{kind}').call(monitor_action, {'once':'', monitor_numbers_key:interface['id']})[0]
                 else:
                     # unless explicitly requested, no need to do a monitor call for not running interfaces
                     interface_monitor_record = {'name': interface['name'], 'status': 'no-link'}
