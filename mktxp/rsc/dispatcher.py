@@ -209,6 +209,13 @@ class RSCDispatcher:
             default=False,
             help="Strip dynamic MAC addresses",
         )
+        split_parser.add_argument(
+            "--no-prune",
+            dest="no_prune",
+            action="store_true",
+            default=False,
+            help="Keep stale .rsc files in the output directory instead of removing them",
+        )
 
     @staticmethod
     def validate_cli_args(args: dict, parser) -> None:
@@ -310,6 +317,8 @@ class RSCDispatcher:
                 out_dir = os.path.join(base_dir, sub_name)
 
             numbered = not args.get("no_numbered", False) if "no_numbered" in args else args.get("numbered", True)
+            prune = not args.get("no_prune", False)
+            preserve_paths = [args["input"]] if args.get("input") else None
             emitted_files = engine.split(
                 raw_text=raw_text,
                 output_dir=out_dir,
@@ -318,6 +327,8 @@ class RSCDispatcher:
                 wrap_col=args.get("wrap_col", 80),
                 extract_scripts=extract_scripts,
                 strip_dynamic_macs=args.get("strip_macs", False),
+                prune=prune,
+                preserve_paths=preserve_paths,
             )
 
             print(
@@ -325,6 +336,8 @@ class RSCDispatcher:
             )
             for fname in sorted(emitted_files.keys()):
                 print(f"  |- {fname}")
+            for fname in engine.last_pruned_files:
+                print(f"  |- [removed] {fname}")
 
     @staticmethod
     def _dispatch_split_all(args: dict, rsc_conf: dict) -> None:
@@ -383,6 +396,7 @@ class RSCDispatcher:
 
             out_dir = os.path.join(base_dir, router_name)
             numbered = not args.get("no_numbered", False) if "no_numbered" in args else args.get("numbered", True)
+            prune = not args.get("no_prune", False)
             try:
                 emitted_files = engine.split(
                     raw_text=raw_text,
@@ -392,12 +406,15 @@ class RSCDispatcher:
                     wrap_col=args.get("wrap_col", 80),
                     extract_scripts=extract_scripts,
                     strip_dynamic_macs=args.get("strip_macs", False),
+                    prune=prune,
                 )
                 print(
                     f"Successfully split RouterOS export into {len(emitted_files)} files in: {out_dir}"
                 )
                 for fname in sorted(emitted_files.keys()):
                     print(f"  |- {fname}")
+                for fname in engine.last_pruned_files:
+                    print(f"  |- [removed] {fname}")
                 succeeded += 1
             except Exception as exc:
                 print(f"Error splitting export for '{router_name}': {exc}")

@@ -153,6 +153,7 @@ Successfully split RouterOS export into 8 files in: ./exports/MyRouter/
 | `-o`, `--out-dir <path>` | Destination directory for split `.rsc` files. |
 | `--extract-scripts` | Extract multi-line scripts to standalone `.rsc` sidecar files (default: keep embedded inline). |
 | `--no-numbered` | Emit plain filenames (e.g. `base.rsc`, `wifi.rsc`) without numeric order prefixes. |
+| `--no-prune` | Keep stale `.rsc` files in the output directory instead of removing them (default: prune stale `.rsc` files to keep the directory in sync). |
 | `--strip-macs` | Strip dynamic MAC addresses. |
 | `--wrap` | Wrap lines with backslashes at 80 columns. |
 | `--show-sensitive` | Include passwords and sensitive keys in live export. |

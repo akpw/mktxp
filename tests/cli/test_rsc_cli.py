@@ -264,3 +264,43 @@ def test_cli_rsc_split_all_partial_failure(mock_fetch_export, mock_dispatch_hand
     assert os.path.isdir(os.path.join(tmp_path, "RouterA"))
     assert not os.path.exists(os.path.join(tmp_path, "RouterB"))
 
+
+def test_cli_rsc_split_prunes_stale_and_respects_no_prune(mock_rsc_file, tmp_path, capsys):
+    out_dir = os.path.join(tmp_path, "split_prune")
+    os.makedirs(out_dir, exist_ok=True)
+
+    stale_script = os.path.join(out_dir, "DeletedScript.rsc")
+    with open(stale_script, "w", encoding="utf8") as f:
+        f.write("# stale\n")
+
+    # With --no-prune, stale file is kept
+    test_args_no_prune = ["mktxp", "rsc", "split", "-i", mock_rsc_file, "-o", out_dir, "--extract-scripts", "--no-prune"]
+    with patch.object(sys, "argv", test_args_no_prune):
+        assert MKTXPDispatcher().dispatch() is True
+    captured = capsys.readouterr()
+    assert os.path.isfile(stale_script)
+    assert "[removed]" not in captured.out
+
+    # By default (pruning enabled), stale file is removed and reported
+    test_args_prune = ["mktxp", "rsc", "split", "-i", mock_rsc_file, "-o", out_dir, "--extract-scripts"]
+    with patch.object(sys, "argv", test_args_prune):
+        assert MKTXPDispatcher().dispatch() is True
+    captured = capsys.readouterr()
+    assert not os.path.exists(stale_script)
+    assert os.path.isfile(os.path.join(out_dir, "MockScript.rsc"))
+    assert "  |- [removed] DeletedScript.rsc" in captured.out
+
+
+def test_cli_rsc_split_preserves_input_in_same_dir(tmp_path, capsys):
+    input_file = os.path.join(tmp_path, "raw_backup.rsc")
+    with open(input_file, "w", encoding="utf8") as f:
+        f.write(MOCK_RSC_EXPORT)
+
+    test_args = ["mktxp", "rsc", "split", "-i", input_file, "-o", str(tmp_path)]
+    with patch.object(sys, "argv", test_args):
+        assert MKTXPDispatcher().dispatch() is True
+
+    assert os.path.isfile(input_file)
+    assert os.path.isfile(os.path.join(tmp_path, "01-base.rsc"))
+
+

@@ -12,7 +12,7 @@
 ## GNU General Public License for more details.
 
 import os
-from typing import Dict, List, Optional, Tuple, Any
+from typing import Dict, Iterable, List, Optional, Tuple, Any
 from .ast import RSCConfig, ScriptNode, SectionNode
 from .parser import RSCParser
 from .formatter import RSCFormatter
@@ -32,6 +32,7 @@ class RSCEngine:
         self.config_dict = config_dict or {}
         self.handler_order = self._get_handler_order()
         self.handler_config = self._get_handler_config()
+        self.last_pruned_files: List[str] = []
 
     def _get_handler_order(self) -> List[str]:
         if 'handler_order' in self.config_dict:
@@ -123,8 +124,12 @@ class RSCEngine:
         wrap_col: int = 80,
         extract_scripts: bool = False,
         strip_dynamic_macs: bool = False,
-        add_section_headers: bool = True
+        add_section_headers: bool = True,
+        prune: bool = True,
+        preserve_paths: Optional[Iterable[str]] = None
     ) -> Dict[str, str]:
+        self.last_pruned_files = []
+
         config = self.parse_and_process(
             raw_text,
             extract_scripts=extract_scripts,
@@ -145,29 +150,36 @@ class RSCEngine:
 
         emitted_files: Dict[str, str] = {}
 
-        if output_dir:
-            os.makedirs(output_dir, exist_ok=True)
-
         for handler in active_handlers:
             filename = handler.get_output_filename(numbered=numbered)
             sub_config = RSCConfig(sections=handler.claimed_sections)
             content = formatter.format_config(sub_config, include_header_comments=False)
             emitted_files[filename] = content
 
-            if output_dir:
+        # Collect extracted sidecar scripts
+        for script_node in config.extracted_scripts:
+            script_filename = f"{script_node.name}.rsc"
+            emitted_files[script_filename] = script_node.source_code
+
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+
+            if prune and emitted_files:
+                preserved = [p for p in (preserve_paths or []) if p and os.path.exists(p)]
+                for fname in sorted(os.listdir(output_dir)):
+                    if not fname.endswith('.rsc') or fname in emitted_files:
+                        continue
+                    full_path = os.path.join(output_dir, fname)
+                    if not os.path.isfile(full_path):
+                        continue
+                    if any(os.path.samefile(full_path, p) for p in preserved):
+                        continue
+                    os.remove(full_path)
+                    self.last_pruned_files.append(fname)
+
+            for filename, content in emitted_files.items():
                 file_path = os.path.join(output_dir, filename)
                 with open(file_path, 'w', encoding='utf8') as f:
                     f.write(content)
-
-        # Output extracted sidecar scripts
-        for script_node in config.extracted_scripts:
-            script_filename = f"{script_node.name}.rsc"
-            script_content = script_node.source_code
-            emitted_files[script_filename] = script_content
-
-            if output_dir:
-                script_path = os.path.join(output_dir, script_filename)
-                with open(script_path, 'w', encoding='utf8') as f:
-                    f.write(script_content)
 
         return emitted_files
