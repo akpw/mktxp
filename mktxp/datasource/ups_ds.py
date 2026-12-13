@@ -12,6 +12,8 @@
 ## GNU General Public License for more details.
 
 
+import threading
+
 from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.utils.utils import str2bool
 
@@ -23,7 +25,9 @@ class UPSMetricsDataSource:
         again only when it changes, so a router waiting for the package does not log on every scrape.
     '''
     # (router name, UPS name or None for the whole router) -> last logged reason
+    # shared by the parallel scrape threads, so guarded by a lock
     _reported = {}
+    _reported_lock = threading.Lock()
 
     @staticmethod
     def metric_records(router_entry, *, metric_labels = None, translation_table = None):
@@ -79,14 +83,16 @@ class UPSMetricsDataSource:
     def _report(router_entry, ups_name, reason, message):
         ''' Logs why UPS metrics are missing once, and again only when the reason changes '''
         key = (router_entry.router_name, ups_name)
-        if UPSMetricsDataSource._reported.get(key) != reason:
-            UPSMetricsDataSource._reported[key] = reason
-            print(message)
+        with UPSMetricsDataSource._reported_lock:
+            if UPSMetricsDataSource._reported.get(key) != reason:
+                UPSMetricsDataSource._reported[key] = reason
+                print(message)
 
     @staticmethod
     def _clear(router_entry, ups_name):
         ''' The reason is gone: log it again if it comes back '''
-        UPSMetricsDataSource._reported.pop((router_entry.router_name, ups_name), None)
+        with UPSMetricsDataSource._reported_lock:
+            UPSMetricsDataSource._reported.pop((router_entry.router_name, ups_name), None)
 
     @staticmethod
     def _is_missing_package(exc):
