@@ -57,6 +57,22 @@ def test_metrics_router_metrics_endpoint():
     assert b'mktxp_metric 1' in body
 
 
+def test_metrics_router_health_endpoint():
+    """Verify /health returns 200 OK without invoking metrics_app."""
+    metrics_app = MagicMock(side_effect=AssertionError("metrics_app should not be called for /health"))
+
+    app = MetricsRouter(metrics_app)
+    status, headers, body = _call_wsgi_app(app, '/health')
+    assert status == '200 OK'
+    assert body == b'ok\n'
+    assert ('Content-Type', 'text/plain; charset=utf-8') in headers
+
+    status, headers, body = _call_wsgi_app(app, '/health', method='HEAD')
+    assert status == '200 OK'
+    assert body == b''
+    metrics_app.assert_not_called()
+
+
 def test_metrics_router_probe_missing_module():
     """Verify /probe returns error when missing module parameter."""
     def dummy_metrics_app(environ, start_response):

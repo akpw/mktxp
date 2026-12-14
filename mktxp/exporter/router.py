@@ -93,7 +93,7 @@ def is_target_allowed(target: str, allowed_targets: list) -> bool:
 
 
 class MetricsRouter:
-    """WSGI Router handling /metrics standard scrapes and multi-target /probe requests."""
+    """WSGI Router handling /metrics standard scrapes, /health checks, and multi-target /probe requests."""
 
     def __init__(self, metrics_app):
         self.metrics_app = metrics_app
@@ -106,6 +106,8 @@ class MetricsRouter:
 
     def __call__(self, environ, start_response):
         path = environ.get("PATH_INFO", "")
+        if path == "/health":
+            return self._handle_health(environ, start_response)
         if path == "/probe":
             if not getattr(config_handler.system_entry, "enable_probe", True):
                 return self._error(
@@ -115,6 +117,10 @@ class MetricsRouter:
                 )
             return self._handle_probe(environ, start_response)
         return self.metrics_app(environ, start_response)
+
+    def _handle_health(self, environ, start_response):
+        start_response("200 OK", [("Content-Type", "text/plain; charset=utf-8")])
+        return [b""] if environ.get("REQUEST_METHOD") == "HEAD" else [b"ok\n"]
 
     def _handle_probe(self, environ, start_response):
         query = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True)

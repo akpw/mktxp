@@ -33,6 +33,7 @@
    ```bash
    ❯ curl http://localhost:49090/metrics
    ```
+   For container / Kubernetes liveness and readiness probes without triggering RouterOS scrapes, use `/health` (returns `200 OK` with `ok`).
 
 ---
 
