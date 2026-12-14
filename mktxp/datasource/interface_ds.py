@@ -109,13 +109,24 @@ class InterfaceMonitorMetricsDataSource:
         monitor_numbers_key = 'number' if kind == 'lte' and not routerOS7_version(ver) else 'numbers'
 
         try:
-            interfaces = router_entry.api_connection.router_api().get_resource(f'/interface/{kind}').call('print', {'.proplist':'name,comment,running'})
+            resource = router_entry.api_connection.router_api().get_resource(f'/interface/{kind}')
+            interfaces = resource.call('print', {'.proplist':'.id,name,comment,running'})
 
             interface_monitor_records = []
-            for int_num, interface in enumerate(interfaces):
-                interface_monitor_record = {}
+            for interface in interfaces:
                 if not running_only or interface['running'] == 'true':
-                    interface_monitor_record = router_entry.api_connection.router_api().get_resource(f'/interface/{kind}').call(monitor_action, {'once':'', monitor_numbers_key:f'{int_num}'})[0]
+                    target_id = interface.get('id') or interface.get('.id')
+                    if not target_id:
+                        print(f'Skipping {kind} interface {interface.get("name", "<unknown>")} without .id on router {router_entry.router_name}@{router_entry.config_entry.hostname}')
+                        continue
+                    try:
+                        monitor_reply = resource.call(monitor_action, {'once':'', monitor_numbers_key: target_id})
+                    except Exception as exc:
+                        print(f'Error getting {kind} interface monitor info for {interface.get("name", target_id)} from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}')
+                        continue
+                    if not monitor_reply:
+                        continue
+                    interface_monitor_record = monitor_reply[0]
                 else:
                     # unless explicitly requested, no need to do a monitor call for not running interfaces
                     interface_monitor_record = {'name': interface['name'], 'status': 'no-link'}

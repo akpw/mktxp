@@ -24,10 +24,21 @@ class POEMetricsDataSource:
         if metric_labels is None:
             metric_labels = []                
         try:
-            poe_records = router_entry.api_connection.router_api().get_resource('/interface/ethernet/poe').get()
-            for int_num, poe_record in enumerate(poe_records):
-                poe_monitor_records = router_entry.api_connection.router_api().get_resource('/interface/ethernet/poe').call('monitor', {'once':'', 'numbers':f'{int_num}'})
+            poe_resource = router_entry.api_connection.router_api().get_resource('/interface/ethernet/poe')
+            poe_records = poe_resource.get()
+            for poe_record in poe_records:
+                target_id = poe_record.get('id') or poe_record.get('.id')
+                if not target_id:
+                    print(f'Skipping PoE port {poe_record.get("name", "<unknown>")} without .id on router {router_entry.router_name}@{router_entry.config_entry.hostname}')
+                    continue
+                try:
+                    poe_monitor_records = poe_resource.call('monitor', {'once':'', 'numbers': target_id})
+                except Exception as exc:
+                    print(f'Error getting PoE monitor info for {poe_record.get("name", target_id)} from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}')
+                    continue
                 poe_monitor_records = BaseDSProcessor.trimmed_records(router_entry, router_records = poe_monitor_records)
+                if not poe_monitor_records:
+                    continue
 
                 if poe_monitor_records[0].get('poe_out_status'):
                     poe_record['poe_out_status'] = poe_monitor_records[0]['poe_out_status']
