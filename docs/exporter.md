@@ -197,6 +197,35 @@ rate(mktxp_ethernet_rx_pause_total[5m]) > 0
 
 ---
 
+## UPS Metrics
+
+With `ups = True`, MKTXP reads `/system ups print` and then `/system ups monitor <id> once` for each enabled UPS. This needs the RouterOS `ups` package. Without the package, with no enabled UPS under `/system ups`, or with an empty monitor reply, nothing is exported for that router or UPS. The reason is logged once per router (or UPS), and again only when it changes. The API user needs only the `read` and `api` policies.
+
+Every metric carries the `name` and `model` labels (in addition to `routerboard_name`, `routerboard_address`). The monitor fields differ between connection types (USB HID, serial APC Smart) and UPS models, so a metric is only exported for the UPS units that report it.
+
+| Metric | Type | Value |
+|---|---|---|
+| `mktxp_ups_on_line` | gauge | `1` on line power, `0` otherwise |
+| `mktxp_ups_on_battery` | gauge | `1` on battery, `0` otherwise. Some UPS units only report `on-battery` while on battery; then it is derived from `on-line` |
+| `mktxp_ups_battery_charge` | gauge | battery charge in percent |
+| `mktxp_ups_runtime_left_seconds` | gauge | estimated runtime left on battery, in seconds |
+| `mktxp_ups_battery_voltage` | gauge | battery voltage in volts |
+| `mktxp_ups_line_voltage` | gauge | input line voltage in volts |
+| `mktxp_ups_load` | gauge | output load in percent |
+
+Cost: one API read per scrape, plus one `monitor once` per UPS.
+
+Tested with an APC Back-UPS BE850G2 on USB (HID) on RouterOS 7.24 (Chateau LTE18 ax).
+
+```promql
+# power cut: the router is running on its UPS
+mktxp_ups_on_battery == 1
+# less than 10 minutes of battery left
+mktxp_ups_runtime_left_seconds < 600
+```
+
+---
+
 ## Prometheus Scrape Configuration
 
 Add MKTXP to your `/etc/prometheus/prometheus.yml`:

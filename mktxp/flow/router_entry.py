@@ -54,6 +54,7 @@ class RouterEntry:
                             CollectorKeys.SYSTEM_RESOURCE_COLLECTOR: 0,
                             CollectorKeys.ROUTERBOARD_COLLECTOR: 0,
                             CollectorKeys.HEALTH_COLLECTOR: 0,
+                            CollectorKeys.UPS_COLLECTOR: 0,
                             CollectorKeys.PUBLIC_IP_ADDRESS_COLLECTOR: 0,
                             CollectorKeys.NEIGHBOR_COLLECTOR: 0,
                             CollectorKeys.DNS_COLLECTOR: 0,

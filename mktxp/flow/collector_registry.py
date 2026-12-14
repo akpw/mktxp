@@ -21,6 +21,7 @@ from mktxp.collector.connection_collector import IPConnectionCollector
 from mktxp.collector.interface_collector import InterfaceCollector
 from mktxp.collector.wireguard_collector import WireGuardPeerCollector
 from mktxp.collector.health_collector import HealthCollector
+from mktxp.collector.ups_collector import UPSCollector
 from mktxp.collector.identity_collector import IdentityCollector
 from mktxp.collector.ipsec_collector import IPSecCollector
 from mktxp.collector.address_list_collector import AddressListCollector
@@ -70,6 +71,7 @@ class CollectorRegistry:
         self.register(CollectorKeys.SYSTEM_RESOURCE_COLLECTOR, SystemResourceCollector.collect)
         self.register(CollectorKeys.ROUTERBOARD_COLLECTOR, RouterboardCollector.collect)
         self.register(CollectorKeys.HEALTH_COLLECTOR, HealthCollector.collect)
+        self.register(CollectorKeys.UPS_COLLECTOR, UPSCollector.collect)
         self.register(CollectorKeys.PUBLIC_IP_ADDRESS_COLLECTOR, PublicIPAddressCollector.collect)
 
         self.register(CollectorKeys.NEIGHBOR_COLLECTOR, NeighborCollector.collect)

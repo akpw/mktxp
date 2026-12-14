@@ -36,6 +36,7 @@ class ConfigEntry:
             MKTXPConfigKeys.FE_DHCP_KEY,
             MKTXPConfigKeys.FE_ROUTERBOARD_KEY,
             MKTXPConfigKeys.FE_HEALTH_KEY,
+            MKTXPConfigKeys.FE_UPS_KEY,
             MKTXPConfigKeys.FE_PACKAGE_KEY,
             MKTXPConfigKeys.FE_DHCP_LEASE_KEY,
             MKTXPConfigKeys.FE_INTERFACE_KEY,
