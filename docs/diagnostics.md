@@ -33,7 +33,7 @@
 | `-kc` | `--kid_control` | Real-time per-device bandwidth & LAN throughput | `--top [N]`, `--active`, `--rate-above [RATE]` |
 | `-nw` | `--netwatch` | Netwatch ICMP ping monitors & gateway checks | `--down-only`, `--up-only` |
 | `-im` | `--interface-monitor` | Ethernet & SFP link status, PHY rates & optical DOM | `--degraded [RATE]`, `--plugged`, `--unplugged`, `--rate`, `--sfp-only` |
-| `-wr` | `--wifi-radios` | WiFi AP radios, BSSIDs, SSIDs, channels & widths (read-only) | `--band`, `--ssid`, `--running-only`, `--sort`, `-in` |
+| `-wr` | `--wifi-radios` | WiFi AP radios, BSSIDs, SSIDs, channels & widths (read-only) | `--band`, `--ssid`, `--running-only`, `--eirp`, `--sort`, `-in` |
 
 ---
 
@@ -359,6 +359,11 @@ Available Filters:
 - `--ssid <pattern>`: Filter radios by SSID (substring or wildcard)
 - `--running-only`: Hide disabled/inactive radios
 - `--include-stations`: Include station-mode (client/uplink) interfaces alongside APs
+- `--eirp`: Estimate EIRP for `/interface/wifi` radios by adding effective antenna gain to conducted TX power:
+  - `24 dBm (18+6)` — explicit `antenna-gain` configured on the interface (`>=` hardware `min-antenna-gain`)
+  - `~23 dBm (18+5)` — lower-bound estimate using hardware `min-antenna-gain` when `antenna-gain` is unset (matches actual EIRP on integrated-antenna APs)
+  - `18 dBm (tx)` — raw conducted TX power when neither gain value is available
+  - Legacy `/caps-man` and `/interface/wireless` values are shown as reported by RouterOS.
 - `--sort <col>`: Sort by `interface`, `bssid`, `ssid`, `band`, `channel` (default), `width`, `tx_power` (desc), `clients` (desc), or `state`
 - `-in <bssid>`: Instantly identify which router/interface owns a BSSID seen in a WiFi scanner
 
@@ -373,6 +378,9 @@ Examples:
 
 # Audit 5 GHz channel allocation across active radios
 ❯ mktxp diag -en ROUTER -wr --band 5g --running-only
+
+# Compare TX power across mixed /interface/wifi and legacy CAPsMAN APs
+❯ mktxp diag -en ROUTER -wr --eirp --sort tx_power
 ```
 
 ```text

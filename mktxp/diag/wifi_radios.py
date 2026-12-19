@@ -24,7 +24,7 @@ class WiFiRadiosDiagHandler(BaseDiagHandler):
     cmd_dest = "wifi_radios"
     cmd_help = "WiFi AP radios, BSSIDs, SSIDs, channels & widths (read-only)"
     filter_group_title = "WiFi Radios Filters (-wr)"
-    help_prefixes = ["-wr", "--wifi-radios", "--ssid", "--band", "--running-only", "--include-stations", "--sort"]
+    help_prefixes = ["-wr", "--wifi-radios", "--ssid", "--band", "--running-only", "--include-stations", "--eirp", "--sort"]
 
     def register_diag_cmd(self, parser_group) -> None:
         parser_group.add_argument(
@@ -77,6 +77,14 @@ class WiFiRadiosDiagHandler(BaseDiagHandler):
         )
 
         group.add_argument(
+            "--eirp",
+            dest="eirp",
+            help="Estimate EIRP for /interface/wifi by adding antenna gain (~ when using min-antenna-gain floor)",
+            action="store_true",
+            default=False,
+        )
+
+        group.add_argument(
             "--sort",
             dest="sort_by",
             help="Sort radios by column (interface, bssid, ssid, band, channel, width, tx_power, clients, state)",
@@ -102,4 +110,5 @@ class WiFiRadiosDiagHandler(BaseDiagHandler):
             running_only=args.get("running_only", False),
             sort_by=args.get("sort_by"),
             include_stations=args.get("include_stations", False),
+            eirp=args.get("eirp", False),
         )

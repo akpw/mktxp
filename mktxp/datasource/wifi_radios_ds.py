@@ -149,12 +149,19 @@ class WiFiRadiosDataSource:
         return mode.startswith('station') or state in ('authorized', 'connected-to-ess', 'searching-for-network')
 
     @staticmethod
-    def radio_records(router_entry, include_stations: bool = False) -> List[Dict]:
+    def radio_records(router_entry, include_stations: bool = False, eirp: bool = False) -> List[Dict]:
         api = router_entry.api_connection.router_api()
         records: List[Dict] = []
 
         # 1. RouterOS 7 /interface/wifi (7.13+) or /interface/wifiwave2 (< 7.13)
-        records.extend(WiFiRadiosDataSource._collect_wifi(api, router_entry, include_stations=include_stations))
+        records.extend(
+            WiFiRadiosDataSource._collect_wifi(
+                api,
+                router_entry,
+                include_stations=include_stations,
+                eirp=eirp,
+            )
+        )
 
         # 2. Legacy CAPsMAN v1 (/caps-man/interface)
         capsman_records = WiFiRadiosDataSource._collect_capsman(api)
@@ -174,10 +181,20 @@ class WiFiRadiosDataSource:
         return records
 
     @staticmethod
-    def _collect_wifi(api, router_entry, include_stations: bool = False) -> List[Dict]:
+    def _parse_int(val) -> Optional[int]:
+        if val is None or str(val).strip() == '':
+            return None
+        try:
+            return int(str(val).strip())
+        except ValueError:
+            return None
+
+    @staticmethod
+    def _collect_wifi(api, router_entry, include_stations: bool = False, eirp: bool = False) -> List[Dict]:
         res = None
         items = None
         source_name = 'wifi'
+        base_path = '/interface/wifi'
         for path, src in (('/interface/wifi', 'wifi'), ('/interface/wifiwave2', 'wifiwave2')):
             try:
                 candidate = api.get_resource(path)
@@ -186,11 +203,34 @@ class WiFiRadiosDataSource:
                     res = candidate
                     items = fetched
                     source_name = src
+                    base_path = path
                     break
             except Exception:
                 continue
         if not items or res is None:
             return []
+
+        radio_min_gain_by_iface: Dict[str, int] = {}
+        radio_min_gain_by_mac: Dict[str, int] = {}
+        if eirp:
+            try:
+                for radio in api.get_resource(f'{base_path}/radio').get():
+                    gain = WiFiRadiosDataSource._parse_int(radio.get('min-antenna-gain'))
+                    if gain is None:
+                        continue
+                    if radio.get('interface'):
+                        radio_min_gain_by_iface[radio['interface']] = gain
+                    if radio.get('radio-mac'):
+                        radio_min_gain_by_mac[radio['radio-mac'].upper()] = gain
+            except Exception:
+                pass
+
+        master_cfg_gain_by_name: Dict[str, int] = {}
+        for item in items:
+            if not item.get('master-interface') and item.get('name'):
+                cg = WiFiRadiosDataSource._parse_int(item.get('configuration.antenna-gain') or item.get('antenna-gain'))
+                if cg is not None:
+                    master_cfg_gain_by_name[item['name']] = cg
 
         records: List[Dict] = []
         master_channel_by_name: Dict[str, str] = {}
@@ -231,6 +271,34 @@ class WiFiRadiosDataSource:
                 fallback_freq=item.get('channel.frequency'),
                 fallback_tx_power=mon.get('tx-power'),
             )
+            tx_power_str = ch_info['tx_power']
+            if eirp:
+                conducted = WiFiRadiosDataSource._parse_int(mon.get('tx-power'))
+                if conducted is not None:
+                    mac_upper = (item.get('mac-address') or '').upper()
+                    min_gain = (
+                        radio_min_gain_by_iface.get(name)
+                        if name in radio_min_gain_by_iface
+                        else radio_min_gain_by_iface.get(master)
+                        if master in radio_min_gain_by_iface
+                        else radio_min_gain_by_mac.get(mac_upper)
+                    )
+                    cfg_gain = WiFiRadiosDataSource._parse_int(
+                        item.get('configuration.antenna-gain') or item.get('antenna-gain')
+                    )
+                    if cfg_gain is None and master:
+                        cfg_gain = master_cfg_gain_by_name.get(master)
+                    gains = [g for g in (min_gain, cfg_gain) if g is not None]
+                    if gains:
+                        eff_gain = max(gains)
+                        # Prefix with '~' when derived only from hardware min-antenna-gain (lower bound)
+                        is_estimate = cfg_gain is None or (min_gain is not None and min_gain > cfg_gain)
+                        prefix = '~' if is_estimate else ''
+                        tx_power_str = f'{prefix}{conducted + eff_gain} dBm ({conducted}+{eff_gain})'
+                    else:
+                        # Neither configured gain nor hardware min-antenna-gain available; mark as raw TX
+                        tx_power_str = f'{conducted} dBm (tx)'
+
             disabled = item.get('disabled') == 'true'
             if disabled:
                 state = 'disabled'
@@ -249,7 +317,7 @@ class WiFiRadiosDataSource:
                 'channel': ch_info['channel'],
                 'channel_num': ch_info['channel_num'],
                 'width': ch_info['width'],
-                'tx_power': ch_info['tx_power'],
+                'tx_power': tx_power_str,
                 'clients': str(clients) if clients != '' and clients is not None else '',
                 'state': state,
                 'source': source_name,

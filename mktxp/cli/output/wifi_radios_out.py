@@ -33,7 +33,7 @@ def _parse_leading_int(val, default=-1) -> int:
         return default
     parts = str(val).strip().split()
     try:
-        return int(parts[0])
+        return int(parts[0].lstrip('~'))
     except (ValueError, IndexError):
         return default
 
@@ -96,8 +96,13 @@ class WiFiRadiosOutput:
         running_only=False,
         sort_by=None,
         include_stations=False,
+        eirp=False,
     ):
-        records = WiFiRadiosDataSource.radio_records(router_entry, include_stations=include_stations)
+        records = WiFiRadiosDataSource.radio_records(
+            router_entry,
+            include_stations=include_stations,
+            eirp=eirp,
+        )
         if not records:
             print('No WiFi radio interfaces found', '\n')
             return

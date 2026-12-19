@@ -244,3 +244,48 @@ def test_wifi_radios_excludes_station_mode_by_default():
     assert station['bssid'] == '02:00:00:00:06:01'
     assert station['clients'] == ''
 
+
+def test_wifi_radios_eirp_normalization():
+    wifi_res = MagicMock()
+    wifi_res.get.return_value = [
+        {'id': '*1', 'name': 'AP-East-5G', 'mac-address': '02:00:00:00:07:01', 'configuration.ssid': 'CorpWiFi-5G', 'disabled': 'false', 'running': 'true'},
+        {'id': '*2', 'name': 'AP-East-5G-2', 'mac-address': '02:00:00:00:07:02', 'configuration.ssid': 'Guest-5G', 'master-interface': 'AP-East-5G', 'disabled': 'false', 'running': 'true'},
+        {'id': '*3', 'name': 'AP-West-5G', 'mac-address': '02:00:00:00:07:03', 'configuration.ssid': 'CorpWiFi-5G', 'configuration.antenna-gain': '6', 'disabled': 'false', 'running': 'true'},
+        {'id': '*4', 'name': 'AP-NoGain-5G', 'mac-address': '02:00:00:00:07:04', 'configuration.ssid': 'CorpWiFi-5G', 'disabled': 'false', 'running': 'true'},
+    ]
+    wifi_res.call.return_value = [{'channel': '5180/ax/Ceee/I', 'registered-peers': '2', 'state': 'running', 'tx-power': '18'}]
+
+    radio_res = MagicMock()
+    radio_res.get.return_value = [
+        {'interface': 'AP-East-5G', 'radio-mac': '02:00:00:00:07:01', 'min-antenna-gain': '5'},
+        {'interface': 'AP-West-5G', 'radio-mac': '02:00:00:00:07:03', 'min-antenna-gain': '5'},
+    ]
+
+    caps_res = MagicMock()
+    caps_res.get.return_value = [
+        {'id': '*82', 'name': 'AP-Main-5G', 'mac-address': '02:00:00:00:08:01', 'master-interface': 'none', 'configuration': 'cfg-5g', 'current-state': 'running-ap', 'current-channel': '5260/20-Ceee/ac(23dBm)', 'current-registered-clients': '1', 'disabled': 'false'},
+    ]
+    caps_cfg_res = MagicMock()
+    caps_cfg_res.get.return_value = [{'name': 'cfg-5g', 'ssid': 'CorpWiFi-5G'}]
+
+    router_entry = _mock_router_with_resources({
+        '/interface/wifi': wifi_res,
+        '/interface/wifi/radio': radio_res,
+        '/caps-man/interface': caps_res,
+        '/caps-man/configuration': caps_cfg_res,
+    })
+
+    # Default: raw conducted TX for /interface/wifi, raw reported value for /caps-man
+    raw_records = {r['interface']: r for r in WiFiRadiosDataSource.radio_records(router_entry, eirp=False)}
+    assert raw_records['AP-East-5G']['tx_power'] == '18 dBm'
+    assert raw_records['AP-Main-5G']['tx_power'] == '23 dBm'
+
+    # With eirp=True: min-antenna-gain-only rows are prefixed with '~', explicit antenna-gain is exact,
+    # and missing gain is explicitly labeled as raw conducted TX
+    eirp_records = {r['interface']: r for r in WiFiRadiosDataSource.radio_records(router_entry, eirp=True)}
+    assert eirp_records['AP-East-5G']['tx_power'] == '~23 dBm (18+5)'
+    assert eirp_records['AP-East-5G-2']['tx_power'] == '~23 dBm (18+5)'
+    assert eirp_records['AP-West-5G']['tx_power'] == '24 dBm (18+6)'
+    assert eirp_records['AP-NoGain-5G']['tx_power'] == '18 dBm (tx)'
+    assert eirp_records['AP-Main-5G']['tx_power'] == '23 dBm'
+
