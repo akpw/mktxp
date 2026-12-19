@@ -20,6 +20,7 @@ from mktxp.diag.kid_control import KidControlDiagHandler
 from mktxp.diag.address_lists import AddressListDiagHandler
 from mktxp.diag.netwatch import NetwatchDiagHandler
 from mktxp.diag.interfaces import InterfaceDiagHandler
+from mktxp.diag.wifi_radios import WiFiRadiosDiagHandler
 
 
 class DiagRegistry:
@@ -33,6 +34,7 @@ class DiagRegistry:
         AddressListDiagHandler(),
         NetwatchDiagHandler(),
         InterfaceDiagHandler(),
+        WiFiRadiosDiagHandler(),
     ]
 
     @classmethod

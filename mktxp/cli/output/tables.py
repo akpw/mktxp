@@ -76,6 +76,12 @@ OutputSFPDetailEntry = namedtuple(
 )
 OutputSFPDetailEntry.__new__.__defaults__ = ('',) * len(OutputSFPDetailEntry._fields)
 
+OutputWiFiRadioEntry = namedtuple(
+    'OutputWiFiRadioEntry',
+    ['interface', 'bssid', 'ssid', 'band', 'channel', 'width', 'tx_power', 'clients', 'state']
+)
+OutputWiFiRadioEntry.__new__.__defaults__ = ('',) * len(OutputWiFiRadioEntry._fields)
+
 
 def output_table(output_entry=None):
     """Creates an auto-sizing Texttable configured for CLI output."""

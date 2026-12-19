@@ -19,12 +19,13 @@ from mktxp.diag.kid_control import KidControlDiagHandler
 from mktxp.diag.address_lists import AddressListDiagHandler
 from mktxp.diag.netwatch import NetwatchDiagHandler
 from mktxp.diag.interfaces import InterfaceDiagHandler
+from mktxp.diag.wifi_radios import WiFiRadiosDiagHandler
 
 
 def test_diag_registry_handler_count():
-    """Verify all 7 core diagnostic domain handlers are registered."""
+    """Verify all 8 core diagnostic domain handlers are registered."""
     handlers = DiagRegistry.get_handlers()
-    assert len(handlers) == 7
+    assert len(handlers) == 8
     handler_classes = [type(h) for h in handlers]
     assert WirelessDiagHandler in handler_classes
     assert DHCPDiagHandler in handler_classes
@@ -33,6 +34,7 @@ def test_diag_registry_handler_count():
     assert AddressListDiagHandler in handler_classes
     assert NetwatchDiagHandler in handler_classes
     assert InterfaceDiagHandler in handler_classes
+    assert WiFiRadiosDiagHandler in handler_classes
 
 
 def test_diag_registry_get_active_handler():
