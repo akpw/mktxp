@@ -199,6 +199,7 @@ Import the official [Grafana Dashboard (ID: 13679)](https://grafana.com/grafana/
 
 ## Blogs
 
+- [Mapping WiFi APs with MKTXP (-wr)](https://akpw.github.io/articles/2026/12/19/WiFi-Radios-Overview-with-MKTXP.html)
 - [Beyond Metrics: Instant RouterOS Diagnostics with MKTXP 2.0](https://akpw.github.io/articles/2026/09/06/MKTXP-2.0-Live-CLI-Diagnostics.html)
 - [Under the Hood: Refactoring MKTXP for 2.0](https://akpw.github.io/articles/2026/08/28/Refactoring-MKTXP-2.0-Modular-Architecture.html)
 - [Wrangling RouterOS Configs: Introducing GitOps for MikroTik with MKTXP](https://akpw.github.io/articles/2026/08/16/GitOps-for-Mikrotik-RSC.html)
