@@ -15,40 +15,52 @@
 from mktxp.datasource.base_ds import BaseDSProcessor
 
 
+_DIRECTIONAL_SIMPLE_QUEUE_FIELDS = frozenset({
+    'queue',
+    'limit_at',
+    'max_limit',
+    'priority',
+    'bytes',
+    'packets',
+    'queued_bytes',
+    'queued_packets',
+    'dropped',
+    'rate',
+    'packet_rate',
+    'burst_limit',
+    'burst_threshold',
+    'burst_time',
+})
+
+
+def _split_directional_fields(record):
+    expanded = {}
+    for key, value in record.items():
+        if key in _DIRECTIONAL_SIMPLE_QUEUE_FIELDS and isinstance(value, str):
+            parts = value.split('/')
+            if len(parts) == 2:
+                expanded[f'{key}_up'] = parts[0]
+                expanded[f'{key}_down'] = parts[1]
+                continue
+        expanded[key] = value
+    return expanded
+
+
 class QueueMetricsDataSource:
     ''' Queue Metrics data provider
-    '''             
-    @staticmethod    
+    '''
+    @staticmethod
     def metric_records(router_entry, *, metric_labels = None, kind = 'tree'):
         if metric_labels is None:
-            metric_labels = []                
+            metric_labels = []
         try:
             queue_records = router_entry.api_connection.router_api().get_resource(f'/queue/{kind}/').get()
-            queue_records = BaseDSProcessor.trimmed_records(router_entry, router_records = queue_records, metric_labels = metric_labels)            
+            queue_records = BaseDSProcessor.trimmed_records(router_entry, router_records = queue_records, metric_labels = metric_labels)
         except Exception as exc:
-            print(f'Error getting system resource info from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}')
+            print(f'Error getting queue ({kind}) info from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}')
             return None
 
-        if kind == 'tree':            
+        if kind == 'tree':
             return queue_records
 
-        # simple queue records need splitting upload/download values
-        splitted_queue_records = []
-        for queue_record in queue_records:
-            splitted_queue_record = {}
-            for key, value in queue_record.items():
-                if isinstance(value, str):
-                    split_values = value.split('/')
-                else:
-                    split_values = [value]
-                if split_values and len(split_values) > 1:
-                    splitted_queue_record[f'{key}_up'] = split_values[0]
-                    splitted_queue_record[f'{key}_down'] = split_values[1]
-                else:
-                    splitted_queue_record[key] = value
-            splitted_queue_records.append(splitted_queue_record)            
-        return splitted_queue_records
-
-        
-
-
+        return [_split_directional_fields(record) for record in queue_records]
