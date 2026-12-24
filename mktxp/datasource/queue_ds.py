@@ -18,6 +18,10 @@ from mktxp.datasource.base_ds import BaseDSProcessor
 class QueueMetricsDataSource:
     ''' Queue Metrics data provider
     '''             
+    # simple queue fields that RouterOS reports as '<upload>/<download>'
+    UPLOAD_DOWNLOAD_FIELDS = ('limit_at', 'max_limit', 'priority', 'bytes', 'packets', 'queued_bytes', 'queued_packets',
+                              'dropped', 'rate', 'packet_rate')
+
     @staticmethod    
     def metric_records(router_entry, *, metric_labels = None, kind = 'tree'):
         if metric_labels is None:
@@ -37,11 +41,12 @@ class QueueMetricsDataSource:
         for queue_record in queue_records:
             splitted_queue_record = {}
             for key, value in queue_record.items():
-                if isinstance(value, str):
+                # other fields, like the queue name, can have a '/' of their own
+                if key in QueueMetricsDataSource.UPLOAD_DOWNLOAD_FIELDS and isinstance(value, str):
                     split_values = value.split('/')
                 else:
                     split_values = [value]
-                if split_values and len(split_values) > 1:
+                if len(split_values) > 1:
                     splitted_queue_record[f'{key}_up'] = split_values[0]
                     splitted_queue_record[f'{key}_down'] = split_values[1]
                 else:
