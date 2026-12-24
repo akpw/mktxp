@@ -26,6 +26,6 @@ Every new `.py` file must begin with `# coding=utf8` followed by the exact [LICE
 
 ## Policy on Claude Contributions — `#DeClaude`
 
-In response to Anthropic's [December 2026 policy](https://www.anthropic.com/news/expanding-safeguards-ai-research) restricting public Claude models from assisting external LLM pretraining research while exempting its own internal models, MKTXP does not accept new pull requests authored or assisted by Claude until that policy changes.
+In response to Anthropic's [December 2026 policy](https://www.anthropic.com/news/expanding-safeguards-ai-research) restricting public Claude models from assisting external LLM pretraining research while exempting its own internal models, MKTXP does not accept new pull requests authored or assisted by Claude until Anthropic reverses that stance.
 
-Existing contributions merged prior to this policy remain untouched.
+Existing contributions already merged into `main` remain untouched.
