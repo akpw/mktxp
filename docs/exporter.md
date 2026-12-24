@@ -33,7 +33,10 @@
    ```bash
    ❯ curl http://localhost:49090/metrics
    ```
-   For container / Kubernetes liveness and readiness probes without triggering RouterOS scrapes, use `/health` (returns `200 OK` with `ok`).
+   For container / Kubernetes liveness and readiness probes without triggering RouterOS scrapes, use `/health` (returns `200 OK` with `ok`):
+   ```bash
+   ❯ curl http://localhost:49090/health
+   ```
 
 ---
 
@@ -294,6 +297,11 @@ docker run -d \
   -p 49090:49090 \
   --restart unless-stopped \
   ghcr.io/akpw/mktxp:latest
+```
+
+Verify container health via `/health` (no RouterOS API calls):
+```bash
+docker exec mktxp wget -qO- http://127.0.0.1:49090/health
 ```
 
 ### Kubernetes
