@@ -116,8 +116,7 @@ class IPConnectionStatsDatasource:
             for key, entry in connections_per_src_address.items():
                 record = {'src_address': key, 'connection_count': entry.count, 'dst_addresses': ', '.join(entry.destinations)}
                 if add_router_id:
-                    for router_key, router_value in router_entry.router_id.items():
-                        record[router_key] = router_value
+                    record.update(BaseDSProcessor.router_labels(router_entry))
                 records.append(record)
             return records
         except Exception as exc:

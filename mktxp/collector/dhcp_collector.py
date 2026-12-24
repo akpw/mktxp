@@ -12,8 +12,8 @@
 ## GNU General Public License for more details.
 
 
-from mktxp.cli.config import MKTXPConfigKeys
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.datasource.dhcp_ds import DHCPMetricsDataSource
 
 
@@ -35,8 +35,7 @@ class DHCPCollector(BaseCollector):
                     dhcp_lease_servers[dhcp_lease_record['server']] = dhcp_lease_servers.get(dhcp_lease_record['server'], 0) + 1
 
             # compile leases-per-server records
-            dhcp_lease_servers_records = [{ MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                                            MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+            dhcp_lease_servers_records = [{ **BaseDSProcessor.router_labels(router_entry),
                                             'server': key, 'count': value} for key, value in dhcp_lease_servers.items()]
 
             # yield lease-per-server metrics

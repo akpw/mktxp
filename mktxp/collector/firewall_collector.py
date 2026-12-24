@@ -12,8 +12,8 @@
 ## GNU General Public License for more details.
 
 
-from mktxp.cli.config import MKTXPConfigKeys
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.datasource.firewall_ds import FirewallMetricsDataSource
 
 
@@ -89,6 +89,5 @@ class FirewallCollector(BaseCollector):
             name = f"{name} | {out_interface}"
         if protocol:
             name = f"{name} | {protocol}"
-        return {MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+        return {**BaseDSProcessor.router_labels(router_entry),
                 'name': name, 'log': firewall_record['log'], 'bytes': bytes}

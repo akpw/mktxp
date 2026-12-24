@@ -12,8 +12,8 @@
 ## GNU General Public License for more details.
 
 
-from mktxp.cli.config import MKTXPConfigKeys
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.datasource.pool_ds import PoolMetricsDataSource, PoolUsedMetricsDataSource
 
 
@@ -48,8 +48,7 @@ class PoolCollector(BaseCollector):
                 pool_used_counts[pool_used_record['pool']] = pool_used_counts.get(pool_used_record['pool'], 0) + 1
 
            # compile used-per-pool records
-            used_per_pool_records = [{ MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                                       MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+            used_per_pool_records = [{ **BaseDSProcessor.router_labels(router_entry),
                                        'pool': key, 'count': value} for key, value in pool_used_counts.items()]
 
             # yield used-per-pool metrics
@@ -57,8 +56,7 @@ class PoolCollector(BaseCollector):
             yield used_per_pool_metrics
 
             # compile total-per-pool records
-            total_per_pool_records = [{ MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                                       MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+            total_per_pool_records = [{ **BaseDSProcessor.router_labels(router_entry),
                                        'pool': key, 'count': value} for key, value in pool_size_counts.items()]
 
             # yield total-per-pool metrics

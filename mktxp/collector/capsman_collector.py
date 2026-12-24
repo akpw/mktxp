@@ -12,9 +12,9 @@
 ## GNU General Public License for more details.
 
 
-from mktxp.cli.config import MKTXPConfigKeys
 from mktxp.flow.processor.enrichment import augment_record, add_registration_gauges
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.datasource.capsman_ds import CapsmanCapsMetricsDataSource, CapsmanRegistrationsMetricsDataSource, CapsmanInterfacesDatasource
 from mktxp.datasource.wireless_ds import WirelessMetricsDataSource
 
@@ -41,8 +41,7 @@ class CapsmanCollector(BaseCollector):
             for registration_record in registration_records:
                 registration_per_interface[registration_record['interface']] = registration_per_interface.get(registration_record['interface'], 0) + 1
             # compile registrations-per-interface records
-            registration_per_interface_records = [{ MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                                            MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+            registration_per_interface_records = [{ **BaseDSProcessor.router_labels(router_entry),
                                             'interface': key, 'count': value} for key, value in registration_per_interface.items()]
             # yield registrations-per-interface metrics
             registration_per_interface_metrics = BaseCollector.gauge_collector('capsman_registrations_count', 'Number of active registration per CAPsMAN interface', registration_per_interface_records, 'count', ['interface'])

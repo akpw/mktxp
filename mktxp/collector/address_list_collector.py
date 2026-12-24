@@ -12,6 +12,7 @@
 ## GNU General Public License for more details.
 
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.utils.units import parse_timedelta_milliseconds
 from mktxp.datasource.address_list_ds import AddressListMetricsDataSource
 
@@ -106,7 +107,7 @@ class AddressListCollector(BaseCollector):
                 for list_name in address_list_names:
                     count = sum(1 for r in (records or []) if r.get("list") == list_name)
                     selected_lists_records.append(
-                        {"list": list_name, "count": count, **router_entry.router_id}
+                        {"list": list_name, "count": count, **BaseDSProcessor.router_labels(router_entry)}
                     )
                 if selected_lists_records:
                     yield BaseCollector.gauge_collector(
@@ -129,7 +130,7 @@ class AddressListCollector(BaseCollector):
                                 {
                                     "list": list_name,
                                     "count": selected_counts[list_name],
-                                    **router_entry.router_id,
+                                    **BaseDSProcessor.router_labels(router_entry),
                                 }
                             )
                     if selected_lists_records:
@@ -151,7 +152,7 @@ class AddressListCollector(BaseCollector):
                         {
                             "count_type": count_type,
                             "count": count,
-                            **router_entry.router_id,
+                            **BaseDSProcessor.router_labels(router_entry),
                         }
                     )
                 if all_lists_records:

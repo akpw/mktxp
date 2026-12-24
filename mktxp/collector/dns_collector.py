@@ -12,8 +12,8 @@
 # GNU General Public License for more details.
 
 
-from mktxp.cli.config import MKTXPConfigKeys
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.datasource.dns_ds import DNSDataSource
 
 
@@ -39,8 +39,7 @@ class DNSCollector(BaseCollector):
                 continue
 
             metric_record = {
-                MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                **BaseDSProcessor.router_labels(router_entry),
                 'property': key,
                 'value': int(record[key]) * 1024
             }

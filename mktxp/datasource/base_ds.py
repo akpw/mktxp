@@ -48,6 +48,16 @@ class BaseDSProcessor:
         return labeled_records
 
     @staticmethod
+    def router_labels(router_entry):
+        ''' Router id and custom labels, for records that are not compiled by trimmed_records()
+        '''
+        labels = dict(router_entry.router_id)
+        custom_labels = BaseDSProcessor._parse_custom_labels(router_entry.config_entry.custom_labels, router_entry)
+        if custom_labels:
+            labels[MKTXPConfigKeys.CUSTOM_LABELS_METADATA_ID] = custom_labels
+        return labels
+
+    @staticmethod
     def count_records(router_entry, *, api_path, api_query=None):
         api_query = api_query or {}
         try:

@@ -12,8 +12,8 @@
 ## GNU General Public License for more details.
 
 
-from mktxp.cli.config import MKTXPConfigKeys
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.datasource.route_ds import RouteMetricsDataSource
 
 
@@ -30,8 +30,7 @@ class RouteCollector(BaseCollector):
             if route_counts:
                 # compile total routes records
                 total_routes_records = [{
-                    MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                    MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                    **BaseDSProcessor.router_labels(router_entry),
                     'count': route_counts['total_routes']
                 }]
                 total_routes_metrics = BaseCollector.gauge_collector('routes_total_routes', 'Overall number of routes in RIB', total_routes_records, 'count')
@@ -39,16 +38,14 @@ class RouteCollector(BaseCollector):
 
                 if 'active_routes' in route_counts:
                     active_routes_records = [{
-                        MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                        **BaseDSProcessor.router_labels(router_entry),
                         'count': route_counts['active_routes']
                     }]
                     yield BaseCollector.gauge_collector('routes_active_routes', 'Overall number of active routes in RIB', active_routes_records, 'count')
 
                 # compile route-per-protocol records
                 route_per_protocol_records = [{
-                    MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                    MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                    **BaseDSProcessor.router_labels(router_entry),
                     'protocol': key, 'count': value
                 } for key, value in route_counts['routes_per_protocol'].items()]
 
@@ -58,8 +55,7 @@ class RouteCollector(BaseCollector):
 
                 if 'active_routes_per_protocol' in route_counts:
                     active_per_protocol_records = [{
-                        MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                        **BaseDSProcessor.router_labels(router_entry),
                         'protocol': key, 'count': value
                     } for key, value in route_counts['active_routes_per_protocol'].items()]
                     yield BaseCollector.gauge_collector('routes_active_protocol_count', 'Number of active routes per protocol in RIB', active_per_protocol_records, 'count', ['protocol'])
@@ -70,8 +66,7 @@ class RouteCollector(BaseCollector):
             if route_counts:
                 # compile total routes records
                 total_routes_records = [{
-                    MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                    MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                    **BaseDSProcessor.router_labels(router_entry),
                     'count': route_counts['total_routes']
                 }]
                 total_routes_metrics = BaseCollector.gauge_collector('routes_total_routes_ipv6', 'Overall number of routes in RIB (IPv6)', total_routes_records, 'count')
@@ -79,16 +74,14 @@ class RouteCollector(BaseCollector):
 
                 if 'active_routes' in route_counts:
                     active_routes_records = [{
-                        MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                        **BaseDSProcessor.router_labels(router_entry),
                         'count': route_counts['active_routes']
                     }]
                     yield BaseCollector.gauge_collector('routes_active_routes_ipv6', 'Overall number of active routes in RIB (IPv6)', active_routes_records, 'count')
 
                 # compile route-per-protocol records
                 route_per_protocol_records = [{
-                    MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                    MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                    **BaseDSProcessor.router_labels(router_entry),
                     'protocol': key, 'count': value
                 } for key, value in route_counts['routes_per_protocol'].items()]
 
@@ -98,8 +91,7 @@ class RouteCollector(BaseCollector):
 
                 if 'active_routes_per_protocol' in route_counts:
                     active_per_protocol_records = [{
-                        MKTXPConfigKeys.ROUTERBOARD_NAME: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_NAME],
-                        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: router_entry.router_id[MKTXPConfigKeys.ROUTERBOARD_ADDRESS],
+                        **BaseDSProcessor.router_labels(router_entry),
                         'protocol': key, 'count': value
                     } for key, value in route_counts['active_routes_per_protocol'].items()]
                     yield BaseCollector.gauge_collector('routes_active_protocol_count_ipv6', 'Number of active routes per protocol in RIB (IPv6)', active_per_protocol_records, 'count', ['protocol'])
