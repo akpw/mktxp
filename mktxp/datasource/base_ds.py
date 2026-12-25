@@ -19,6 +19,24 @@ class BaseDSProcessor:
     '''
 
     @staticmethod
+    def label_records(router_entry, records, *, add_router_id=True):
+        records = records or []
+        custom_labels = (
+            BaseDSProcessor._parse_custom_labels(router_entry.config_entry.custom_labels, router_entry)
+            if add_router_id and router_entry.config_entry.custom_labels
+            else {}
+        )
+        labeled = []
+        for record in records:
+            enriched = dict(record)
+            if add_router_id:
+                enriched.update(router_entry.router_id)
+                if custom_labels:
+                    enriched[MKTXPConfigKeys.CUSTOM_LABELS_METADATA_ID] = dict(custom_labels)
+            labeled.append(enriched)
+        return labeled
+
+    @staticmethod
     def trimmed_records(router_entry, *, router_records = None, metric_labels = None, add_router_id = True, translation_table = None, translate_if_no_value = True):
         metric_labels = metric_labels or []
         router_records = router_records or []
@@ -28,23 +46,23 @@ class BaseDSProcessor:
             metric_labels = [BaseDSProcessor._normalise_keys(key) for key in router_records[0].keys()]
         metric_labels = set(metric_labels)
 
-        labeled_records = []
-        for router_record in router_records:
-            translated_record = {BaseDSProcessor._normalise_keys(key): value for (key, value) in router_record.items() if BaseDSProcessor._normalise_keys(key) in metric_labels}
+        normalised_records = [
+            {
+                BaseDSProcessor._normalise_keys(key): value
+                for (key, value) in router_record.items()
+                if BaseDSProcessor._normalise_keys(key) in metric_labels
+            }
+            for router_record in router_records
+        ]
+        labeled_records = BaseDSProcessor.label_records(
+            router_entry, normalised_records, add_router_id=add_router_id
+        )
 
-            if add_router_id:
-                translated_record.update(router_entry.router_id)
-
-            if router_entry.config_entry.custom_labels:
-                custom_labels = BaseDSProcessor._parse_custom_labels(router_entry.config_entry.custom_labels, router_entry)
-                if custom_labels:
-                    translated_record[MKTXPConfigKeys.CUSTOM_LABELS_METADATA_ID] = custom_labels
-
-            # translate fields if needed
+        # translate fields if needed (after router metadata is attached, matching original precedence)
+        for translated_record in labeled_records:
             for key, func in translation_table.items():
                 if translate_if_no_value or translated_record.get(key) is not None:
                     translated_record[key] = func(translated_record.get(key))
-            labeled_records.append(translated_record)
         return labeled_records
 
     @staticmethod

@@ -12,6 +12,7 @@
 ## GNU General Public License for more details.
 
 from mktxp.collector.base_collector import BaseCollector
+from mktxp.datasource.base_ds import BaseDSProcessor
 from mktxp.utils.units import parse_timedelta_milliseconds
 from mktxp.datasource.address_list_ds import AddressListMetricsDataSource
 
@@ -102,12 +103,16 @@ class AddressListCollector(BaseCollector):
                     )
 
                 # 2. Count selected lists in-memory from the already fetched records
-                selected_lists_records = []
-                for list_name in address_list_names:
-                    count = sum(1 for r in (records or []) if r.get("list") == list_name)
-                    selected_lists_records.append(
-                        {"list": list_name, "count": count, **router_entry.router_id}
-                    )
+                selected_lists_records = BaseDSProcessor.label_records(
+                    router_entry,
+                    [
+                        {
+                            "list": list_name,
+                            "count": sum(1 for r in (records or []) if r.get("list") == list_name),
+                        }
+                        for list_name in address_list_names
+                    ],
+                )
                 if selected_lists_records:
                     yield BaseCollector.gauge_collector(
                         f"firewall_address_list_selected_count{ipv6_suffix}",
@@ -122,16 +127,14 @@ class AddressListCollector(BaseCollector):
                     router_entry, address_list_names, ip_version
                 )
                 if selected_counts is not None:
-                    selected_lists_records = []
-                    for list_name in address_list_names:
-                        if list_name in selected_counts:
-                            selected_lists_records.append(
-                                {
-                                    "list": list_name,
-                                    "count": selected_counts[list_name],
-                                    **router_entry.router_id,
-                                }
-                            )
+                    selected_lists_records = BaseDSProcessor.label_records(
+                        router_entry,
+                        [
+                            {"list": list_name, "count": selected_counts[list_name]}
+                            for list_name in address_list_names
+                            if list_name in selected_counts
+                        ],
+                    )
                     if selected_lists_records:
                         yield BaseCollector.gauge_collector(
                             f"firewall_address_list_selected_count{ipv6_suffix}",
@@ -145,15 +148,13 @@ class AddressListCollector(BaseCollector):
         if count_all:
             counts = AddressListMetricsDataSource.count_all_records(router_entry, ip_version)
             if counts:
-                all_lists_records = []
-                for count_type, count in counts.items():
-                    all_lists_records.append(
-                        {
-                            "count_type": count_type,
-                            "count": count,
-                            **router_entry.router_id,
-                        }
-                    )
+                all_lists_records = BaseDSProcessor.label_records(
+                    router_entry,
+                    [
+                        {"count_type": count_type, "count": count}
+                        for count_type, count in counts.items()
+                    ],
+                )
                 if all_lists_records:
                     yield BaseCollector.gauge_collector(
                         f"firewall_address_list_all_count{ipv6_suffix}",

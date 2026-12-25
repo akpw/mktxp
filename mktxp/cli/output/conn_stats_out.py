@@ -71,7 +71,8 @@ class ConnectionsStatsOutput:
         tbl = output_table(output_entry)
         
         for record in output_records:
-            tbl.add_row(output_entry(**record))
+            filtered = {k: v for k, v in record.items() if k in output_entry._fields}
+            tbl.add_row(output_entry(**filtered))
             tbl.add_row(output_entry())
                 
         has_filters = (
