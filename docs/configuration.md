@@ -177,7 +177,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `routerboard` | `False` | RouterBOARD model, serial number, and firmware status. |
 | `user` | `True` | Active management sessions and users. |
 | `certificate` | `False` | X.509 certificate expiry and status. |
-| `container` | `False` | RouterOS container runtime stats (ROS v7+). |
+| `container` | `False` | RouterOS container info and ROS 7.23+ runtime metrics: CPU usage, memory usage/limits, container/data size, restart count, and running/healthy/privileged states (`unlimited` limits and absent fields are omitted). |
 | `check_for_updates` | `False` | Checks for available RouterOS software upgrades. |
 | `interface` | `True` | Interface traffic, packets, errors, and link status. |
 | `monitor` | `True` | Interface monitor statistics (rates, duplex, flow control). |
@@ -193,6 +193,7 @@ Enable or disable specific metric collectors per router or globally under `[defa
 | `address_list_entries` / `ipv6_address_list_entries` | `True` | Emit individual address list entry metrics (`mktxp_firewall_address_list`). Set `False` to avoid high cardinality when only list counts are needed. |
 | `total_address_list_counts` / `ipv6_total_address_list_counts` | `True` | Emit aggregate entry counts across all address lists. |
 | `dhcp` / `dhcp_lease` | `True` | DHCP server statistics and active lease details. |
+| `dns` | `False` | DNS cache size and usage metrics (`mktxp_dns_info`: `cache_size` and `cache_used` in bytes from `/ip/dns`). |
 | `connections` | `True` | Active IP connection tracking totals. |
 | `connection_stats` | `False` | Detailed TCP/UDP/ICMP connection breakdowns. |
 | `connection_stats_destinations` | `False` | Tracks per-destination IP/port traffic (*Caution: High Cardinality*). |

@@ -50,7 +50,7 @@ The dashboard provides out-of-the-box panels for:
 - WAN and LAN interface traffic, error rates, and packet loss
 - Wireless client registrations, signal levels (RSSI), and negotiated rates
 - System resource monitoring (CPU load, memory, voltage, temperature)
-- DHCP active lease tracking and DNS request statistics
+- DHCP active lease tracking and IP address pool utilization
 - IP connection tracking socket count and active host accounting
 - Firewall rule traffic and address-list counters
 
