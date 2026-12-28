@@ -115,17 +115,21 @@ def parse_interface_rate(interface_rate):
     return int(float(interface_rate_rgx.sub('', str(interface_rate))) * mult)
 
 
+_DURATION_PATTERN = (
+    r'^(?:(?P<weeks>\d+)w)?(?:(?P<days>\d+)d)?(?:(?P<hours>\d+)h)?'
+    r'(?:(?P<minutes>\d+)m(?!s))?(?:(?P<seconds>\d+)s)?'
+    r'(?:(?P<milliseconds>\d+)ms)?(?:(?P<microseconds>\d+)us)?$'
+)
+
+
 def parse_timedelta(time, ms_span=False):
-    """Parses RouterOS duration string (e.g. '1w2d3h4m5s' or '50ms') into timedelta."""
-    rgx_key = 'duration_interval_rgx_sp' if ms_span else 'duration_interval_rgx'
-    pattern = (
-        r'((?P<seconds>\d+)s)?((?P<milliseconds>\d+)ms)?((?P<microseconds>\d+)us)?'
-        if ms_span
-        else r'((?P<weeks>\d+)w)?((?P<days>\d+)d)?((?P<hours>\d+)h)?((?P<minutes>\d+)m)?((?P<seconds>\d+)s)?((?P<milliseconds>\d+)ms)?'
-    )
-    duration_interval_rgx = _get_re(rgx_key, pattern)
-    matched = duration_interval_rgx.match(str(time))
-    if not matched:
+    """Parses RouterOS duration string (e.g. '1w2d3h4m5s', '50ms', '1s500ms250us') into timedelta.
+    The ms_span parameter is kept for backwards compatibility; all units (w/d/h/m/s/ms/us) are always supported."""
+    if time is None:
+        return timedelta()
+    duration_interval_rgx = _get_re('duration_interval_rgx', _DURATION_PATTERN)
+    matched = duration_interval_rgx.match(str(time).strip())
+    if not matched or not matched.group():
         return timedelta()
     time_dict = matched.groupdict()
     return timedelta(**{key: int(value) for key, value in time_dict.items() if value})
@@ -169,13 +173,10 @@ def parse_signal_strength(signal_strength):
 
 def parse_uptime_seconds(uptime):
     """Parses RouterOS uptime string (e.g. '1w2d3h4m5s', '45s') into integer seconds.
-    Unlike parse_timedelta, the whole string must be a valid duration; returns None otherwise."""
+    Returns None when the value is not a valid duration."""
     if uptime is None:
         return None
-    uptime_rgx = _get_re(
-        'uptime_rgx',
-        r'^((?P<weeks>\d+)w)?((?P<days>\d+)d)?((?P<hours>\d+)h)?((?P<minutes>\d+)m)?((?P<seconds>\d+)s)?((?P<milliseconds>\d+)ms)?$',
-    )
+    uptime_rgx = _get_re('uptime_rgx', _DURATION_PATTERN)
     matched = uptime_rgx.match(str(uptime).strip())
     if not matched or not matched.group():
         return None

@@ -20,8 +20,8 @@ from collections.abc import Iterable
 import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from multiprocessing import Process, Event
-from datetime import timedelta
 from packaging.version import parse
+from mktxp.utils.units import parse_timedelta_seconds
 
 ''' Utilities / Helpers
 '''
@@ -57,9 +57,7 @@ def run_cmd(cmd, shell = False, quiet = False):
 def parse_mkt_uptime(time):
     if not time:
         return 0
-    time_dict = re.match(r'((?P<weeks>\d+)w)?((?P<days>\d+)d)?((?P<hours>\d+)h)?((?P<minutes>\d+)m)?((?P<seconds>\d+)s)?', time).groupdict()
-    delta = timedelta(**{key: int(value) for key, value in time_dict.items() if value}).total_seconds()
-    return int(delta) if delta else 0
+    return int(parse_timedelta_seconds(time))
 
 def str2bool(str_value, default = None):
     if not str_value or not type(str_value) is str:

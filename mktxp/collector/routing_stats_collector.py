@@ -13,7 +13,7 @@
 
 from mktxp.collector.base_collector import BaseCollector
 from mktxp.datasource.routing_stats_ds import RoutingStatsMetricsDataSource
-from mktxp.utils.utils import parse_mkt_uptime
+from mktxp.utils.units import parse_timedelta_seconds
 
 
 class RoutingStatsCollector(BaseCollector):
@@ -25,10 +25,10 @@ class RoutingStatsCollector(BaseCollector):
 
         routing_stats_labels = ['tasks', 'id', 'private_mem_blocks', 'shared_mem_blocks', 'kernel_time', 'process_time', 'max_busy', 'max_calc']
         translation_table = {
-                'kernel_time': lambda value:  parse_mkt_uptime(value),
-                'process_time': lambda value:  parse_mkt_uptime(value),
-                'max_busy': lambda value:  parse_mkt_uptime(value),
-                'max_calc': lambda value:  parse_mkt_uptime(value),
+                'kernel_time': lambda value: parse_timedelta_seconds(value),
+                'process_time': lambda value: parse_timedelta_seconds(value),
+                'max_busy': lambda value: parse_timedelta_seconds(value),
+                'max_calc': lambda value: parse_timedelta_seconds(value),
             }
         routing_stats_records = RoutingStatsMetricsDataSource.metric_records(router_entry, metric_labels=routing_stats_labels, translation_table = translation_table)
                 

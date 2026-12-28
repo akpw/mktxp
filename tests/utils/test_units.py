@@ -12,6 +12,7 @@
 ## GNU General Public License for more details.
 
 from datetime import timedelta
+import pytest
 from mktxp.utils.units import (
     parse_rates,
     parse_bitrates,
@@ -76,6 +77,31 @@ def test_parse_timedelta():
     assert td == timedelta(weeks=1, days=2, hours=3, minutes=4, seconds=5)
     assert parse_timedelta_seconds('1m30s') == 90.0
     assert parse_timedelta_milliseconds('50ms', ms_span=True) == 50.0
+
+
+@pytest.mark.parametrize('raw, expected_seconds', [
+    ('0ms', 0.0),
+    ('1us', 0.000001),
+    ('1ms', 0.001),
+    ('10ms', 0.01),
+    ('90ms', 0.09),
+    ('420ms', 0.42),
+    ('999ms', 0.999),
+    ('1s500ms', 1.5),
+    ('1s500ms250us', 1.50025),
+    ('1m', 60.0),
+    ('1m1ms', 60.001),
+    ('1m2s500ms', 62.5),
+    ('45s744ms', 45.744),
+    ('43w1d14h', 26143200.0),
+    ('10mx', 0.0),
+    ('', 0.0),
+    (None, 0.0),
+])
+def test_parse_timedelta_subsecond_and_full_match(raw, expected_seconds):
+    assert parse_timedelta_seconds(raw) == pytest.approx(expected_seconds)
+    assert parse_timedelta_seconds(raw, ms_span=True) == pytest.approx(expected_seconds)
+    assert parse_timedelta_milliseconds(raw) == pytest.approx(expected_seconds * 1000.0)
 
 
 def test_parse_duration_limit():

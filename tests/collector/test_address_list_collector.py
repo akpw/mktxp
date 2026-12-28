@@ -312,3 +312,36 @@ def test_address_list_collector_entries_and_counts_disabled():
     assert metrics[0].samples[0].value == 42
 
 
+
+
+def test_address_list_collector_parses_standalone_millisecond_timeouts():
+    router_entry = MagicMock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.custom_labels = None
+    router_entry.config_entry.address_list = 'blocked'
+    router_entry.config_entry.address_list_entries = True
+    router_entry.config_entry.total_address_list_counts = False
+    router_entry.config_entry.ipv6_address_list = 'blocked6'
+    router_entry.config_entry.ipv6_address_list_entries = True
+    router_entry.config_entry.ipv6_total_address_list_counts = False
+    router_entry.router_id = {
+        MKTXPConfigKeys.ROUTERBOARD_NAME: 'router-a',
+        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: '192.0.2.1',
+    }
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.side_effect = [
+        [
+            {'list': 'blocked', 'address': '198.51.100.1', 'timeout': '10ms'},
+            {'list': 'blocked', 'address': '198.51.100.2', 'timeout': '90ms'},
+        ],
+        [
+            {'list': 'blocked6', 'address': '2001:db8::1', 'timeout': '420ms'},
+        ],
+    ]
+
+    metrics = {m.name: m.samples for m in AddressListCollector.collect(router_entry)}
+    v4_timeouts = {s.labels['address']: s.value for s in metrics['mktxp_firewall_address_list']}
+    v6_timeouts = {s.labels['address']: s.value for s in metrics['mktxp_firewall_address_list_ipv6']}
+
+    assert v4_timeouts == {'198.51.100.1': pytest.approx(10.0), '198.51.100.2': pytest.approx(90.0)}
+    assert v6_timeouts == {'2001:db8::1': pytest.approx(420.0)}

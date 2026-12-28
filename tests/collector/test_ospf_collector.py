@@ -298,3 +298,30 @@ def test_ospf_collector_skips_routes_when_ospf_routes_disabled():
     assert 'mktxp_ospf_route_cost' not in metrics
     assert '/routing/route' not in read_paths and '/routing/ospf/route' not in read_paths
     assert 'mktxp_ospf_neighbor_state' in metrics
+
+
+def test_ospf_collector_parses_standalone_millisecond_adjacency():
+    router_entry = Mock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.ospf = True
+    router_entry.config_entry.ospf_routes = False
+    router_entry.config_entry.custom_labels = None
+    router_entry.router_id = {'routerboard_name': 'router-a', 'routerboard_address': '192.0.2.1'}
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.return_value = [
+        {
+            'instance': 'default',
+            'area': 'backbone',
+            'interface': 'ether1',
+            'router-id': '192.0.2.2',
+            'address': '192.0.2.2',
+            'state': 'Full',
+            'adjacency': '420ms',
+        },
+    ]
+
+    with patch('mktxp.datasource.ospf_ds.BaseDSProcessor.count_records', return_value=None):
+        metrics = {m.name: m.samples for m in OSPFCollector.collect(router_entry)}
+
+    adjacency = {s.labels['router_id']: s.value for s in metrics['mktxp_ospf_neighbor_adjacency']}
+    assert adjacency == {'192.0.2.2': 420.0}

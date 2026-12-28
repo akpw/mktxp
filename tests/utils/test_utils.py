@@ -23,6 +23,10 @@ from packaging.version import parse
     ("5w4d3h2m1s", timedelta(weeks=5, days=4, hours=3, minutes=2, seconds=1)),
     ("7w3s", timedelta(weeks=7, seconds=3)),
     ("8d2m", timedelta(days=8, minutes=2)),
+    ("10ms", timedelta(milliseconds=10)),
+    ("420ms", timedelta(milliseconds=420)),
+    ("36s280ms", timedelta(seconds=36, milliseconds=280)),
+    ("10mx", timedelta()),
     ("xyz", timedelta()),
 ])
 def test_parse_mkt_uptime(time_string, expected):

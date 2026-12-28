@@ -183,3 +183,22 @@ def test_bgp_collector_skips_when_disabled():
         assert list(BGPCollector.collect(router_entry)) == []
 
     metric_records.assert_not_called()
+
+
+def test_bgp_collector_parses_standalone_millisecond_uptime():
+    router_entry = Mock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.bgp = True
+    router_entry.config_entry.custom_labels = None
+    router_entry.router_id = {'routerboard_name': 'router-a', 'routerboard_address': '192.0.2.1'}
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.return_value = [
+        {'name': 'peer-a', 'established': 'true', 'uptime': '10ms'},
+        {'name': 'peer-b', 'established': 'true', 'uptime': '420ms'},
+    ]
+
+    with patch('mktxp.collector.bgp_collector.BGPMetricsDataSource.advertised_prefix_counts', return_value=[]):
+        metrics = {m.name: m.samples for m in BGPCollector.collect(router_entry)}
+
+    uptimes = {s.labels['name']: s.value for s in metrics['mktxp_bgp_uptime']}
+    assert uptimes == {'peer-a': 10.0, 'peer-b': 420.0}
