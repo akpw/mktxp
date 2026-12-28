@@ -75,10 +75,16 @@ def _normalize_container_record(record, interface_name_format):
         if derived:
             normalized['status'] = derived
 
-    # RouterOS 7.25+ stopped / unhealthy containers may expose separate flags without 'running' / 'healthy'
-    if 'running' not in normalized and _parse_flag(normalized.get('stopped')) is True:
-        normalized['running'] = 'false'
-    if 'healthy' not in normalized and _parse_flag(normalized.get('unhealthy')) is True:
+    # RouterOS 7.25+ exposes mutually exclusive state flags (running, stopped, healthy, unhealthy)
+    if _parse_flag(normalized.get('running')) is None:
+        if _parse_flag(normalized.get('stopped')) is True:
+            normalized['running'] = 'false'
+        elif (
+            _parse_flag(normalized.get('healthy')) is True
+            or _parse_flag(normalized.get('unhealthy')) is True
+        ):
+            normalized['running'] = 'true'
+    if _parse_flag(normalized.get('healthy')) is None and _parse_flag(normalized.get('unhealthy')) is True:
         normalized['healthy'] = 'false'
 
     return normalized

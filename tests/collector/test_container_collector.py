@@ -48,9 +48,9 @@ def test_normalize_container_record_flags_and_comment():
     assert hc_record['name'] == 'blocky (DNS Filter)'
     assert hc_record['repo'] == 'spx01/blocky:latest'
     assert hc_record['status'] == 'healthy'
-    assert 'running' not in hc_record
+    assert hc_record['running'] == 'true'
 
-    # healthcheck-status alone without boolean flags leaves status empty rather than leaking raw output
+    # healthcheck-status alone without boolean flags leaves status and running empty
     raw_hc_only = _normalize_container_record(
         {
             'name': 'probe',
@@ -59,6 +59,7 @@ def test_normalize_container_record_flags_and_comment():
         'name',
     )
     assert raw_hc_only.get('status', '') == ''
+    assert 'running' not in raw_hc_only
 
     # stopped="true" without running derives both status="stopped" and running="false"
     stopped_record = _normalize_container_record(
@@ -89,6 +90,19 @@ def test_normalize_container_record_flags_and_comment():
     unhealthy_flag = _normalize_container_record({'name': 'd', 'unhealthy': 'true'}, 'name')
     assert unhealthy_flag['status'] == 'unhealthy'
     assert unhealthy_flag['healthy'] == 'false'
+    assert unhealthy_flag['running'] == 'true'
+
+    # stopped takes precedence over healthy/unhealthy
+    stopped_unhealthy = _normalize_container_record({'name': 'e', 'stopped': 'true', 'unhealthy': 'true'}, 'name')
+    assert stopped_unhealthy['status'] == 'stopped'
+    assert stopped_unhealthy['running'] == 'false'
+
+    # empty running value falls back to healthy/stopped flags; healthy="false" alone does not infer running
+    empty_running = _normalize_container_record({'name': 'f', 'running': '', 'healthy': 'true'}, 'name')
+    assert empty_running['running'] == 'true'
+    healthy_false_only = _normalize_container_record({'name': 'g', 'healthy': 'false'}, 'name')
+    assert healthy_false_only['status'] == 'unhealthy'
+    assert 'running' not in healthy_false_only
 
 
 def test_container_stats_ros725_with_unlimited_stopped_and_healthcheck():
@@ -166,9 +180,9 @@ def test_container_stats_ros725_with_unlimited_stopped_and_healthcheck():
     restarts = {s.labels['name']: s.value for s in families['mktxp_container_restart_count']}
     assert restarts == {'mktxp': 0.0, 'dns-proxy': 2.0}
 
-    # running: mktxp=1, idle-job=0 (from stopped="true"), dns-proxy omitted (absent)
+    # running: mktxp=1, dns-proxy=1 (derived from healthy="true"), idle-job=0 (from stopped="true")
     running = {s.labels['name']: s.value for s in families['mktxp_container_running']}
-    assert running == {'mktxp': 1, 'idle-job': 0}
+    assert running == {'mktxp': 1, 'dns-proxy': 1, 'idle-job': 0}
     healthy = {s.labels['name']: s.value for s in families['mktxp_container_healthy']}
     assert healthy == {'dns-proxy': 1}
     privileged = {s.labels['name']: s.value for s in families['mktxp_container_privileged']}
