@@ -81,46 +81,49 @@ class AddressListCollector(BaseCollector):
         include_entries=True,
     ):
         ipv6_suffix = "_ipv6" if ip_version == "ipv6" else ""
-        records = None
 
         if address_list_names:
             if include_entries:
-                # 1. Collect and yield address list entries for explicitly requested lists
-                records = AddressListMetricsDataSource.metric_records(
+                # 1. Collect and yield address list entries per list (isolating per-list read failures)
+                records_by_list = AddressListMetricsDataSource.metric_records_by_list(
                     router_entry,
                     address_list_names,
                     ip_version,
                     metric_labels=metric_labels,
                     translation_table=translation_table,
                 )
-                if records:
-                    yield BaseCollector.gauge_collector(
-                        f"firewall_address_list{ipv6_suffix}",
-                        f"Firewall {ip_version.upper()} Address List Entry",
-                        records,
-                        "timeout",
-                        reduced_metric_labels,
-                    )
-
-                # 2. Count selected lists in-memory from the already fetched records
-                selected_lists_records = BaseDSProcessor.label_records(
-                    router_entry,
-                    [
-                        {
-                            "list": list_name,
-                            "count": sum(1 for r in (records or []) if r.get("list") == list_name),
-                        }
+                if records_by_list:
+                    all_records = [
+                        record
                         for list_name in address_list_names
-                    ],
-                )
-                if selected_lists_records:
-                    yield BaseCollector.gauge_collector(
-                        f"firewall_address_list_selected_count{ipv6_suffix}",
-                        f"Number of addresses in the selected {ip_version.upper()} address list",
-                        selected_lists_records,
-                        "count",
-                        ["list"],
+                        for record in records_by_list.get(list_name, [])
+                    ]
+                    if all_records:
+                        yield BaseCollector.gauge_collector(
+                            f"firewall_address_list{ipv6_suffix}",
+                            f"Firewall {ip_version.upper()} Address List Entry",
+                            all_records,
+                            "timeout",
+                            reduced_metric_labels,
+                        )
+
+                    # 2. Count only lists that were actually fetched (omit failed lists instead of emitting false zeros)
+                    selected_lists_records = BaseDSProcessor.label_records(
+                        router_entry,
+                        [
+                            {"list": list_name, "count": len(records_by_list[list_name])}
+                            for list_name in address_list_names
+                            if list_name in records_by_list
+                        ],
                     )
+                    if selected_lists_records:
+                        yield BaseCollector.gauge_collector(
+                            f"firewall_address_list_selected_count{ipv6_suffix}",
+                            f"Number of addresses in the selected {ip_version.upper()} address list",
+                            selected_lists_records,
+                            "count",
+                            ["list"],
+                        )
             else:
                 # 2. Count selected lists via count-only query (without fetching all address entries)
                 selected_counts = AddressListMetricsDataSource.count_selected_records(

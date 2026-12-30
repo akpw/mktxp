@@ -345,3 +345,124 @@ def test_address_list_collector_parses_standalone_millisecond_timeouts():
 
     assert v4_timeouts == {'198.51.100.1': pytest.approx(10.0), '198.51.100.2': pytest.approx(90.0)}
     assert v6_timeouts == {'2001:db8::1': pytest.approx(420.0)}
+
+
+@pytest.mark.parametrize("ip_version", ["ip", "ipv6"])
+def test_address_list_entry_mode_omits_failed_lists_and_preserves_partial_results(ip_version):
+    ipv6_suffix = "_ipv6" if ip_version == "ipv6" else ""
+    router_entry = MagicMock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.custom_labels = None
+    router_entry.config_entry.address_list = 'good, broken, empty' if ip_version == 'ip' else None
+    router_entry.config_entry.address_list_entries = True
+    router_entry.config_entry.total_address_list_counts = False
+    router_entry.config_entry.ipv6_address_list = 'good, broken, empty' if ip_version == 'ipv6' else None
+    router_entry.config_entry.ipv6_address_list_entries = True
+    router_entry.config_entry.ipv6_total_address_list_counts = False
+    router_entry.router_id = {
+        MKTXPConfigKeys.ROUTERBOARD_NAME: 'router-a',
+        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: '192.0.2.1',
+    }
+
+    sample_addr = '2001:db8::1' if ip_version == 'ipv6' else '198.51.100.1'
+
+    def get_side_effect(list=None):
+        if list == 'good':
+            return [{'list': 'good', 'address': sample_addr, 'timeout': '30s'}]
+        if list == 'broken':
+            raise RuntimeError('API read timeout')
+        if list == 'empty':
+            return []
+        return []
+
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.side_effect = get_side_effect
+
+    metrics = {m.name: m.samples for m in AddressListCollector.collect(router_entry)}
+    entry_metric = f'mktxp_firewall_address_list{ipv6_suffix}'
+    count_metric = f'mktxp_firewall_address_list_selected_count{ipv6_suffix}'
+
+    # 'good' entries preserved; 'broken' omitted; 'empty' genuinely reports 0
+    assert [s.labels['address'] for s in metrics[entry_metric]] == [sample_addr]
+    counts = {s.labels['list']: s.value for s in metrics[count_metric]}
+    assert counts == {'good': 1, 'empty': 0}
+    assert 'broken' not in counts
+
+
+@pytest.mark.parametrize("ip_version", ["ip", "ipv6"])
+def test_address_list_entry_mode_total_failure_emits_no_false_zeros(ip_version):
+    router_entry = MagicMock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.custom_labels = None
+    router_entry.config_entry.address_list = 'list-a, list-b' if ip_version == 'ip' else None
+    router_entry.config_entry.address_list_entries = True
+    router_entry.config_entry.total_address_list_counts = False
+    router_entry.config_entry.ipv6_address_list = 'list-a, list-b' if ip_version == 'ipv6' else None
+    router_entry.config_entry.ipv6_address_list_entries = True
+    router_entry.config_entry.ipv6_total_address_list_counts = False
+    router_entry.router_id = {
+        MKTXPConfigKeys.ROUTERBOARD_NAME: 'router-a',
+        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: '192.0.2.1',
+    }
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.side_effect = RuntimeError('connection dropped')
+
+    metrics = list(AddressListCollector.collect(router_entry))
+    assert metrics == []
+
+
+def test_address_list_entry_mode_continues_on_timeout_and_breaks_on_connection_error():
+    router_entry = MagicMock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.custom_labels = None
+    router_entry.config_entry.address_list = 'timeout_list, none_list, ok_list, conn_fail, never_reached'
+    router_entry.config_entry.address_list_entries = True
+    router_entry.config_entry.total_address_list_counts = False
+    router_entry.config_entry.ipv6_address_list = None
+    router_entry.config_entry.ipv6_total_address_list_counts = False
+    router_entry.router_id = {
+        MKTXPConfigKeys.ROUTERBOARD_NAME: 'router-a',
+        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: '192.0.2.1',
+    }
+
+    calls = []
+
+    def get_side_effect(list=None):
+        calls.append(list)
+        if list == 'timeout_list':
+            raise TimeoutError('large list timed out')
+        if list == 'none_list':
+            return None
+        if list == 'ok_list':
+            return [{'list': 'ok_list', 'address': '198.51.100.5', 'timeout': '10s'}]
+        if list == 'conn_fail':
+            raise ConnectionResetError('connection reset by peer')
+        return []
+
+    router_entry.api_connection.router_api.return_value.get_resource.return_value.get.side_effect = get_side_effect
+
+    metrics = {m.name: m.samples for m in AddressListCollector.collect(router_entry)}
+    counts = {s.labels['list']: s.value for s in metrics['mktxp_firewall_address_list_selected_count']}
+
+    assert calls == ['timeout_list', 'none_list', 'ok_list', 'conn_fail']
+    assert counts == {'ok_list': 1}
+
+
+def test_address_list_entry_mode_get_resource_failure_emits_no_false_zeros():
+    router_entry = MagicMock()
+    router_entry.router_name = 'router-a'
+    router_entry.config_entry.hostname = '192.0.2.1'
+    router_entry.config_entry.custom_labels = None
+    router_entry.config_entry.address_list = 'list-a'
+    router_entry.config_entry.address_list_entries = True
+    router_entry.config_entry.total_address_list_counts = False
+    router_entry.config_entry.ipv6_address_list = None
+    router_entry.config_entry.ipv6_total_address_list_counts = False
+    router_entry.router_id = {
+        MKTXPConfigKeys.ROUTERBOARD_NAME: 'router-a',
+        MKTXPConfigKeys.ROUTERBOARD_ADDRESS: '192.0.2.1',
+    }
+    router_entry.api_connection.router_api.return_value.get_resource.side_effect = OSError('disconnected')
+
+    assert list(AddressListCollector.collect(router_entry)) == []

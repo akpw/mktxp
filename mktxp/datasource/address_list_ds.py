@@ -11,6 +11,7 @@
 ## MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 ## GNU General Public License for more details.
 
+from routeros_api.exceptions import RouterOsApiConnectionError
 from mktxp.datasource.base_ds import BaseDSProcessor
 
 
@@ -49,6 +50,53 @@ class AddressListMetricsDataSource:
                 f"Error getting Address List info from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}"
             )
             return None
+
+    @staticmethod
+    def metric_records_by_list(
+        router_entry,
+        address_lists,
+        ip_version,
+        *,
+        metric_labels=None,
+        translation_table=None,
+    ):
+        """Fetch and trim address list records per list, isolating per-list read failures.
+        Returns a dict mapping each successfully read list_name to its trimmed records,
+        or None if the API resource itself cannot be acquired."""
+        if metric_labels is None:
+            metric_labels = []
+
+        api_path = f"/{ip_version}/firewall/address-list"
+        try:
+            resource = router_entry.api_connection.router_api().get_resource(api_path)
+        except Exception as exc:
+            print(
+                f"Error getting Address List info from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}"
+            )
+            return None
+
+        results = {}
+        for list_name in address_lists:
+            try:
+                raw_records = resource.get(list=list_name)
+                if raw_records is None:
+                    continue
+                results[list_name] = BaseDSProcessor.trimmed_records(
+                    router_entry,
+                    router_records=raw_records,
+                    metric_labels=metric_labels,
+                    translation_table=translation_table,
+                )
+            except (ConnectionError, RouterOsApiConnectionError) as exc:
+                print(
+                    f"Connection error getting Address List '{list_name}' ({ip_version}) from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}"
+                )
+                break
+            except Exception as exc:
+                print(
+                    f"Error getting Address List '{list_name}' ({ip_version}) from router {router_entry.router_name}@{router_entry.config_entry.hostname}: {exc}"
+                )
+        return results
 
     @staticmethod
     def count_all_records(router_entry, ip_version):
