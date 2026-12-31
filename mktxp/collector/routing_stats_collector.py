@@ -23,7 +23,7 @@ class RoutingStatsCollector(BaseCollector):
         if not router_entry.config_entry.routing_stats:
             return
 
-        routing_stats_labels = ['tasks', 'id', 'private_mem_blocks', 'shared_mem_blocks', 'kernel_time', 'process_time', 'max_busy', 'max_calc']
+        routing_stats_labels = ['tasks', 'id', 'pid', 'private_mem_blocks', 'shared_mem_blocks', 'kernel_time', 'process_time', 'max_busy', 'max_calc']
         translation_table = {
                 'kernel_time': lambda value: parse_timedelta_seconds(value),
                 'process_time': lambda value: parse_timedelta_seconds(value),

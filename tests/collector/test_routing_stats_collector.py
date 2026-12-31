@@ -37,6 +37,7 @@ def test_routing_stats_exports_subsecond_durations_accurately():
         {
             'tasks': 'bgp',
             'id': '*1',
+            'pid': '412',
             'private-mem-blocks': '10',
             'shared-mem-blocks': '5',
             'kernel-time': '36s280ms',
@@ -47,6 +48,7 @@ def test_routing_stats_exports_subsecond_durations_accurately():
         {
             'tasks': 'ospf',
             'id': '*2',
+            'pid': '415',
             'private-mem-blocks': '8',
             'shared-mem-blocks': '4',
             'kernel-time': '1m2s500ms',
@@ -60,10 +62,13 @@ def test_routing_stats_exports_subsecond_durations_accurately():
     with patch('mktxp.datasource.routing_stats_ds.SystemResourceMetricsDataSource.os_version', return_value='7.25.3'):
         families = {m.name: m.samples for m in RoutingStatsCollector.collect(entry)}
 
+    pids = {s.labels['tasks']: s.labels['pid'] for s in families['mktxp_routing_stats_processes']}
     max_busy = {s.labels['tasks']: s.value for s in families['mktxp_routing_stats_max_busy']}
     max_calc = {s.labels['tasks']: s.value for s in families['mktxp_routing_stats_max_calc']}
     kernel_time = {s.labels['tasks']: s.value for s in families['mktxp_routing_stats_kernel_time']}
     process_time = {s.labels['tasks']: s.value for s in families['mktxp_routing_stats_process_time']}
+
+    assert pids == {'bgp': '412', 'ospf': '415'}
 
     assert max_busy == {'bgp': pytest.approx(0.01), 'ospf': pytest.approx(0.09)}
     assert max_calc == {'bgp': pytest.approx(0.42), 'ospf': pytest.approx(0.01)}
